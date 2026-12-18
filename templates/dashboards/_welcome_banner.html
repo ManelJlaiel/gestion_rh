@@ -18,7 +18,14 @@
         {{ banner_subtitle|default:"Bienvenue sur votre espace de gestion des ressources humaines" }}
       </div>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      {% if show_leave_button %}
+      <button class="btn btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm text-white"
+              data-bs-toggle="modal" data-bs-target="#addLeaveModal"
+              style="background-color: #145C43; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+        <i data-lucide="plus-circle" style="width:16px;height:16px;stroke:#fff;"></i>Ajouter congé
+      </button>
+      {% endif %}
       <span class="badge px-3 py-2 text-white border border-white border-opacity-25"
             style="background-color: rgba(255, 255, 255, 0.15); border-radius: 12px; font-size: 0.8rem; font-weight: 500;">
         <i data-lucide="calendar" class="me-1" style="width: 14px; height: 14px; vertical-align: middle;"></i>

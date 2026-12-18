@@ -114,6 +114,14 @@ class OrganizationViewTests(TestCase):
         self.client.force_login(self.rh)
         self.assertEqual(self.client.get(url).status_code, 200)
 
+    def test_liste_avec_employe_sans_compte_utilisateur(self):
+        make_employee("Candidat", "Approuve", user=None, email="candidat@test.tn")
+        self.client.force_login(self.rh)
+        response = self.client.get(reverse("organization:employee_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Candidat Approuve")
+        self.assertContains(response, "candidat@test.tn")
+
     def test_employe_ne_voit_pas_la_fiche_d_un_autre(self):
         self.client.force_login(self.emp_user)
         self.assertEqual(self.client.get(reverse("organization:employee_detail", args=[self.other.pk])).status_code, 403)
@@ -263,9 +271,20 @@ class OrganizationViewTests(TestCase):
     def test_mon_profil(self):
         self.client.force_login(self.emp_user)
         self.assertRedirects(self.client.get(reverse("organization:my_profile")), reverse("organization:employee_detail", args=[self.emp.pk]))
-        self.client.post(reverse("organization:my_profile_edit"), {"phone": "20123456", "address": "Tunis"})
+        self.client.post(reverse("organization:my_profile_edit"), {"cin": "09876543", "phone": "20123456", "address": "Tunis"})
         self.emp.refresh_from_db()
+        self.emp_user.refresh_from_db()
         self.assertEqual(self.emp.phone, "20123456")
+        self.assertEqual(self.emp_user.username, "09876543")
+
+        # Un CIN déjà utilisé par un autre utilisateur est refusé
+        resp_dup = self.client.post(
+            reverse("organization:my_profile_edit"),
+            {"cin": self.rh.username, "phone": "20123456"},
+        )
+        self.assertEqual(resp_dup.status_code, 200)
+        self.emp_user.refresh_from_db()
+        self.assertEqual(self.emp_user.username, "09876543")
 
     def test_l_employe_ne_peut_pas_modifier_son_salaire_via_son_profil(self):
         self.client.force_login(self.emp_user)
@@ -298,3 +317,102 @@ class OrganizationViewTests(TestCase):
         self.assertEqual([c["name"] for c in roots["Karim Ben Ali"]["children"]], ["Yasmine Gharbi"])
         self.client.logout()
         self.assertEqual(self.client.get(reverse("organization:org_chart_data")).status_code, 302)
+
+    def test_departement_ou_projet_et_filtrage(self):
+        self.client.force_login(self.rh)
+        self.client.post(
+            reverse("organization:department_create"),
+            {"kind": Department.Kind.PROJECT, "name": "Projet Apollo", "description": "Refonte ERP"},
+        )
+        proj = Department.objects.get(name="Projet Apollo")
+        self.assertTrue(proj.is_project)
+        self.assertEqual(proj.head_label, "Responsable / Team Lead")
+        self.assertEqual(self.dept.head_label, "Manager")
+
+        resp_proj = self.client.get(reverse("organization:department_list") + "?kind=PROJ")
+        self.assertEqual(resp_proj.status_code, 200)
+        self.assertContains(resp_proj, "Projet Apollo")
+        self.assertNotContains(resp_proj, self.dept.name)
+
+        resp_dept = self.client.get(reverse("organization:department_list") + "?kind=DEPT")
+        self.assertEqual(resp_dept.status_code, 200)
+        self.assertContains(resp_dept, self.dept.name)
+        self.assertNotContains(resp_dept, "Projet Apollo")
+
+        resp_detail = self.client.get(reverse("organization:department_detail", args=[proj.pk]))
+        self.assertEqual(resp_detail.status_code, 200)
+        self.assertContains(resp_detail, "Responsable / Team Lead")
+
+    def test_documents_page_par_role(self):
+        for user in (self.rh, self.emp_user):
+            self.client.force_login(user)
+            resp = self.client.get(reverse("organization:document_list"))
+            self.assertEqual(resp.status_code, 200)
+
+    def test_affecter_employes_existants_a_projet(self):
+        proj = Department.objects.create(
+            kind=Department.Kind.PROJECT,
+            name="Projet Nova",
+            head=self.manager,
+        )
+        self.client.force_login(self.rh)
+        detail_resp = self.client.get(reverse("organization:department_detail", args=[proj.pk]))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, self.emp.full_name)
+
+        post_resp = self.client.post(
+            reverse("organization:department_add_employees", args=[proj.pk]),
+            {"employees": [self.emp.pk], f"position_{self.emp.pk}": "Développeur Backend"},
+        )
+        self.assertRedirects(post_resp, reverse("organization:department_detail", args=[proj.pk]))
+        self.emp.refresh_from_db()
+        self.assertEqual(self.emp.department, proj)
+        self.assertEqual(self.emp.manager, self.manager)
+        self.assertEqual(self.emp.project_position, "Développeur Backend")
+
+        detail_after = self.client.get(reverse("organization:department_detail", args=[proj.pk]))
+        self.assertContains(detail_after, "Développeur Backend")
+        self.assertContains(detail_after, "Poste dans le projet")
+        self.assertNotContains(detail_after, "<th>Matricule</th>")
+
+        pos_resp = self.client.post(
+            reverse("organization:department_update_member_position", args=[proj.pk, self.emp.pk]),
+            {"project_position": "Tech Lead Backend"},
+        )
+        self.assertRedirects(pos_resp, reverse("organization:department_detail", args=[proj.pk]))
+        self.emp.refresh_from_db()
+        self.assertEqual(self.emp.project_position, "Tech Lead Backend")
+
+        rm_resp = self.client.post(
+            reverse("organization:department_remove_employee", args=[proj.pk, self.emp.pk]),
+        )
+        self.assertRedirects(rm_resp, reverse("organization:department_detail", args=[proj.pk]))
+        self.emp.refresh_from_db()
+        self.assertIsNone(self.emp.department)
+        self.assertIsNone(self.emp.manager)
+        self.assertEqual(self.emp.project_position, "")
+
+    def test_employee_reset_password_cree_acces_et_connexion_par_id(self):
+        no_user_emp = make_employee("Nadia", "Khelifi")
+        self.assertIsNone(no_user_emp.user)
+        self.client.force_login(self.rh)
+        resp = self.client.post(
+            reverse("organization:employee_reset_password", args=[no_user_emp.pk]),
+            {"custom_password": "MotDePasseTest2026!"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, no_user_emp.matricule)
+        self.assertContains(resp, "MotDePasseTest2026!")
+
+        no_user_emp.refresh_from_db()
+        self.assertIsNotNone(no_user_emp.user)
+        self.assertEqual(no_user_emp.user.username, no_user_emp.matricule)
+
+        # L'employé peut se connecter avec son ID (matricule) et son mot de passe
+        self.client.logout()
+        login_resp = self.client.post(
+            reverse("login"),
+            {"username": no_user_emp.matricule, "password": "MotDePasseTest2026!"},
+        )
+        self.assertEqual(login_resp.status_code, 302)
+        self.assertEqual(str(self.client.session.get("_auth_user_id")), str(no_user_emp.user.pk))

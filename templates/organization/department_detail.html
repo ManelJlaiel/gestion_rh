@@ -1,0 +1,721 @@
+{% extends "base.html" %}
+{% block title %}{{ department.name }} — Détails {% if department.is_project %}du Projet{% else %}du Département{% endif %}{% endblock %}
+
+{% block content %}
+<style>
+  .dept-detail-card {
+    background-color: #ffffff;
+    border: 1px solid #DCE5DF;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  }
+  .dept-table th {
+    background-color: #F8FAF9;
+    color: #2D4A3E;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 12px 16px;
+    border-bottom: 1px solid #E2ECE5;
+  }
+  .dept-table td {
+    padding: 14px 16px;
+    vertical-align: middle;
+    font-size: 0.86rem;
+    color: #334D40;
+    border-bottom: 1px solid #EEF4F0;
+  }
+  .dept-table tr:last-child td {
+    border-bottom: none;
+  }
+  .dept-table tbody tr:hover {
+    background-color: rgba(20, 92, 67, 0.025);
+  }
+</style>
+
+<!-- Fil d'Ariane -->
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item">
+      <a href="{% url 'organization:department_list' %}" class="text-decoration-none fw-semibold" style="color: #145C43;">
+        Départements & Projets
+      </a>
+    </li>
+    <li class="breadcrumb-item active text-muted" aria-current="page">{{ department.name }}</li>
+  </ol>
+</nav>
+
+<!-- En-tête de la page structure -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+  <div class="d-flex align-items-center gap-3">
+    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+         style="width: 50px; height: 50px; background: {% if department.is_project %}linear-gradient(135deg, #8b5cf6, #6d28d9){% else %}linear-gradient(135deg, #174D3B, #0d3125){% endif %}; box-shadow: 0 3px 8px rgba(23, 77, 59, 0.25);">
+      <i data-lucide="{% if department.is_project %}folder-kanban{% else %}building-2{% endif %}" style="width: 24px; height: 24px; stroke: #ffffff; stroke-width: 2.2;"></i>
+    </div>
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <h1 class="h3 mb-0 fw-bold" style="color: #145C43; letter-spacing: -0.01em;">{{ department.name }}</h1>
+        {% if department.is_project %}
+        <span class="badge d-inline-flex align-items-center" style="background-color: #EDE9FE; color: #6D28D9; border: 1px solid #DDD6FE; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+          Projet
+        </span>
+        {% else %}
+        <span class="badge d-inline-flex align-items-center" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+          Département
+        </span>
+        {% endif %}
+      </div>
+      <div class="text-muted small mt-0.5">
+        {% if department.is_project %}Projet{% else %}Département{% endif %} &bull; {{ total_employees }} employé{{ total_employees|pluralize }} (hors {{ department.head_label|lower }})
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <a href="{% url 'organization:department_list' %}"
+       class="btn btn-sm d-inline-flex align-items-center gap-1.5"
+       style="background: #ffffff; border: 1px solid #D1DDD6; color: #4A6558; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+      <i data-lucide="arrow-left" style="width: 15px; height: 15px;"></i>
+      <span>Retour</span>
+    </a>
+
+    {% if is_rh_or_admin %}
+    <a href="{% url 'organization:department_edit' department.pk %}"
+       class="btn btn-sm d-inline-flex align-items-center gap-1.5"
+       style="background: #ffffff; border: 1px solid rgba(20, 92, 67, 0.28); color: #145C43; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+      <i data-lucide="pencil" style="width: 15px; height: 15px; stroke: #145C43;"></i>
+      <span>Modifier</span>
+    </a>
+
+    <button type="button"
+            class="btn btn-sm d-inline-flex align-items-center gap-1.5"
+            style="background: #FFF0F0; border: 1px solid #FFCDD2; color: #C62828; border-radius: 8px; padding: 7px 14px; font-weight: 500;"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteDeptDetailModal">
+      <i data-lucide="trash-2" style="width: 15px; height: 15px; stroke: #C62828;"></i>
+      <span>Supprimer</span>
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Cartes Statistiques Clés — Style White Sage -->
+<div class="row row-cols-1 row-cols-sm-3 g-3 mb-4">
+  <!-- Total Collaborateurs -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 10px; padding: 18px 20px;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 44px; height: 44px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);">
+          <i data-lucide="users" style="width: 22px; height: 22px; stroke: #ffffff; stroke-width: 2.3;"></i>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold text-dark lh-1 mb-1">{{ total_employees }}</div>
+          <div class="fw-semibold" style="color: #244234; font-size: 0.85rem;">Employés (hors {{ department.head_label|lower }})</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Responsable / Manager assigné -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 10px; padding: 18px 20px;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 44px; height: 44px; background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);">
+          <i data-lucide="user-check" style="width: 22px; height: 22px; stroke: #ffffff; stroke-width: 2.3;"></i>
+        </div>
+        <div>
+          <div class="fw-bold text-dark text-truncate lh-1 mb-1" style="font-size: 1.05rem;" title="{{ manager.full_name|default:'Non assigné' }}">
+            {{ manager.full_name|default:"Non assigné" }}
+          </div>
+          <div class="fw-semibold" style="color: #244234; font-size: 0.85rem;">{{ department.head_label }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collaborateurs actifs -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 10px; padding: 18px 20px;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 44px; height: 44px; background: linear-gradient(135deg, #174D3B, #0d3125); box-shadow: 0 2px 6px rgba(23, 77, 59, 0.3);">
+          <i data-lucide="check-circle" style="width: 22px; height: 22px; stroke: #ffffff; stroke-width: 2.3;"></i>
+        </div>
+        <div>
+          <div class="fs-4 fw-bold text-dark lh-1 mb-1">{{ active_employees }} <span class="text-muted fw-normal" style="font-size: 0.85rem;">/ {{ total_employees }}</span></div>
+          <div class="fw-semibold" style="color: #244234; font-size: 0.85rem;">Employés Actifs</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Section : Détails et informations -->
+<div class="row g-4 mb-4">
+  <!-- Colonne : Description et missions -->
+  <div class="col-lg-7">
+    <div class="card dept-detail-card h-100">
+      <div class="card-header bg-transparent py-3 px-4 border-bottom" style="border-color: #EEF4F0 !important;">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1rem;">
+          <i data-lucide="info" style="width: 18px; height: 18px; stroke: #145C43;"></i>
+          {% if department.is_project %}Informations du Projet{% else %}Informations du Département{% endif %}
+        </h5>
+      </div>
+      <div class="card-body p-4">
+        <h6 class="fw-semibold text-secondary small text-uppercase mb-2" style="letter-spacing: 0.04em;">Description & Missions</h6>
+        <p class="mb-4" style="color: #334D40; font-size: 0.92rem; line-height: 1.6;">
+          {% if department.description %}
+            {{ department.description|linebreaks }}
+          {% elif department.is_project %}
+            Aucune description détaillée enregistrée pour ce projet. Ce projet regroupe les collaborateurs mobilisés sur cette initiative.
+          {% else %}
+            Aucune description détaillée enregistrée pour ce département. Ce département regroupe les collaborateurs opérant dans cette branche organisationnelle.
+          {% endif %}
+        </p>
+
+        <div class="row g-3 pt-3 border-top" style="border-color: #EEF4F0 !important;">
+          <div class="col-sm-6">
+            <span class="text-muted small d-block mb-1">{% if department.is_project %}Nom du projet{% else %}Nom du département{% endif %}</span>
+            <span class="fw-bold" style="color: #145C43; font-size: 0.95rem;">{{ department.name }}</span>
+          </div>
+          <div class="col-sm-6">
+            <span class="text-muted small d-block mb-1">Type de structure</span>
+            <span class="fw-semibold" style="color: #2D4A3E; font-size: 0.92rem;">{{ department.get_kind_display }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Colonne : Fiche du Responsable / Manager -->
+  <div class="col-lg-5">
+    <div class="card dept-detail-card h-100">
+      <div class="card-header bg-transparent py-3 px-4 border-bottom" style="border-color: #EEF4F0 !important;">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1rem;">
+          <i data-lucide="shield-check" style="width: 18px; height: 18px; stroke: #145C43;"></i>
+          {{ department.head_label }} Assigné
+        </h5>
+      </div>
+      <div class="card-body p-4">
+        {% if manager %}
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+               style="width: 48px; height: 48px; background: rgba(20, 92, 67, 0.1); color: #145C43; font-weight: 700; font-size: 1rem;">
+            {{ manager.first_name|slice:":1" }}{{ manager.last_name|slice:":1" }}
+          </div>
+          <div>
+            <div class="fw-bold" style="color: #145C43; font-size: 1.05rem;">
+              {{ manager.full_name }}
+            </div>
+            <div class="text-muted small">{{ manager.job_title|default:department.head_label }}</div>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-3 d-flex flex-column gap-2 mb-3" style="background-color: #F8FAF9; border: 1px solid #E5EFE9;">
+          <div class="d-flex justify-content-between align-items-center text-truncate">
+            <span class="text-muted small">Matricule</span>
+            <span class="badge fw-semibold" style="background: #ffffff; color: #145C43; border: 1px solid #D0E1D7;">{{ manager.matricule|default:"-" }}</span>
+          </div>
+          {% if manager.email %}
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="text-muted small">E-mail</span>
+            <span class="small fw-medium text-dark text-truncate ms-2">{{ manager.email }}</span>
+          </div>
+          {% endif %}
+          {% if manager.phone %}
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="text-muted small">Téléphone</span>
+            <span class="small fw-medium text-dark">{{ manager.phone }}</span>
+          </div>
+          {% endif %}
+        </div>
+
+        <a href="{% url 'organization:employee_detail' manager.pk %}"
+           class="btn btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1.5"
+           style="background-color: rgba(20, 92, 67, 0.08); color: #145C43; border: 1px solid rgba(20, 92, 67, 0.2); border-radius: 8px; font-weight: 500;">
+          <i data-lucide="external-link" style="width: 14px; height: 14px;"></i>
+          <span>Consulter le profil du {{ department.head_label|lower }}</span>
+        </a>
+        {% else %}
+        <div class="text-center py-4">
+          <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-2"
+               style="width: 44px; height: 44px; background: rgba(20, 92, 67, 0.08); color: #145C43;">
+            <i data-lucide="user-x" style="width: 22px; height: 22px;"></i>
+          </div>
+          <div class="fw-semibold text-dark mb-1" style="font-size: 0.92rem;">Aucun {{ department.head_label|lower }} assigné</div>
+          <div class="text-muted small mb-3">Désignez un {{ department.head_label|lower }} pour encadrer {% if department.is_project %}ce projet{% else %}ce département{% endif %}.</div>
+          {% if is_rh_or_admin %}
+          <a href="{% url 'organization:department_edit' department.pk %}"
+             class="btn btn-sm d-inline-flex align-items-center gap-1.5"
+             style="background: #145C43; color: #fff; border-radius: 8px;">
+            <i data-lucide="user-plus" style="width: 14px; height: 14px;"></i>
+            <span>Désigner un responsable</span>
+          </a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Section : Liste des Employés avec Rôles et Statuts -->
+<div class="card dept-detail-card mb-4">
+  <div class="card-header bg-transparent py-3 px-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-color: #EEF4F0 !important;">
+    <div class="d-flex align-items-center gap-2">
+      <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1.05rem;">
+        <i data-lucide="users" style="width: 19px; height: 19px; stroke: #145C43;"></i>
+        Membres {% if department.is_project %}du Projet{% else %}du Département{% endif %} (hors {{ department.head_label|lower }})
+      </h5>
+      <span class="badge" style="background-color: rgba(20, 92, 67, 0.09); color: #145C43; border-radius: 6px; font-weight: 600; font-size: 0.78rem;">
+        {{ total_employees }} employé{{ total_employees|pluralize }}
+      </span>
+    </div>
+
+    {% if is_rh_or_admin %}
+    <button type="button"
+            class="btn btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm text-white"
+            data-bs-toggle="modal"
+            data-bs-target="#addEmployeesModal"
+            style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px; padding: 6px 12px; font-weight: 500; font-size: 0.82rem;">
+      <i data-lucide="plus" style="width: 14px; height: 14px; stroke: #fff;"></i>
+      <span>Ajouter un employé</span>
+    </button>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive">
+    <table class="table dept-table mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Collaborateur</th>
+          <th>{% if department.is_project %}Poste dans le projet{% else %}Poste dans le département{% endif %}</th>
+          <th>Statut</th>
+          <th>Contrat</th>
+          <th>Embauche</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in employees %}
+        <tr>
+          <!-- Collaborateur avec Avatar -->
+          <td>
+            <div class="d-flex align-items-center gap-2.5">
+              <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                   style="width: 36px; height: 36px; background: rgba(20, 92, 67, 0.09); color: #145C43; font-weight: 700; font-size: 0.8rem;">
+                {{ emp.first_name|slice:":1" }}{{ emp.last_name|slice:":1" }}
+              </div>
+              <div>
+                <a href="{% url 'organization:employee_detail' emp.pk %}" class="fw-semibold text-decoration-none d-block" style="color: #145C43;">
+                  {{ emp.full_name }}
+                </a>
+                <span class="text-muted small" style="font-size: 0.76rem;">{{ emp.email|default:"Aucun e-mail" }}</span>
+              </div>
+            </div>
+          </td>
+
+          <!-- Poste dans le projet / département -->
+          <td>
+            <div class="d-inline-flex align-items-center gap-2">
+              {% if emp.project_position %}
+              <span class="badge fw-semibold" style="background: #F0FDF4; color: #145C43; border: 1px solid #C8E6C9; border-radius: 6px; font-size: 0.78rem; padding: 5px 10px;">
+                {{ emp.project_position }}
+              </span>
+              {% else %}
+              <span class="text-muted fst-italic small">Non défini</span>
+              {% endif %}
+              {% if is_rh_or_admin %}
+              <button type="button"
+                      class="btn btn-sm p-1 d-inline-flex align-items-center justify-content-center border-0 edit-position-btn"
+                      style="width: 26px; height: 26px; background: rgba(20, 92, 67, 0.08); color: #145C43; border-radius: 6px;"
+                      title="Modifier le poste"
+                      data-bs-toggle="modal"
+                      data-bs-target="#editPositionModal"
+                      data-emp-name="{{ emp.full_name }}"
+                      data-emp-position="{{ emp.project_position }}"
+                      data-action-url="{% url 'organization:department_update_member_position' department.pk emp.pk %}">
+                <i data-lucide="pencil" style="width: 12px; height: 12px; stroke: #145C43;"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+
+          <!-- Statut (Actif / Inactif) -->
+          <td>
+            {% if emp.is_active %}
+            <span class="badge" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+              Actif
+            </span>
+            {% else %}
+            <span class="badge" style="background-color: #F5F5F5; color: #616161; border: 1px solid #E0E0E0; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+              Inactif
+            </span>
+            {% endif %}
+          </td>
+
+          <!-- Contrat -->
+          <td>
+            <span class="badge fw-semibold" style="background-color: #F8FAF9; color: #2D4A3E; border: 1px solid #DCE5DF; font-size: 0.75rem;">
+              {{ emp.get_contract_type_display|default:emp.contract_type }}
+            </span>
+          </td>
+
+          <!-- Date d'embauche -->
+          <td>
+            <span class="text-secondary small">{{ emp.hire_date|date:"d/m/Y"|default:"-" }}</span>
+          </td>
+
+          <!-- Actions -->
+          <td class="text-end text-nowrap">
+            <div class="d-inline-flex align-items-center gap-1.5">
+              <a href="{% url 'organization:employee_detail' emp.pk %}"
+                 class="btn btn-sm d-inline-flex align-items-center gap-1"
+                 style="background: #ffffff; border: 1px solid #D0E1D7; color: #145C43; border-radius: 6px; padding: 4px 9px; font-size: 0.8rem;"
+                 title="Voir la fiche collaborateur">
+                <span>Fiche</span>
+                <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
+              </a>
+              {% if is_rh_or_admin %}
+              <button type="button"
+                      class="btn btn-sm d-inline-flex align-items-center justify-content-center remove-member-btn"
+                      style="width: 30px; height: 30px; background: #FFF0F0; border: 1px solid #FFCDD2; color: #C62828; border-radius: 6px;"
+                      title="Retirer {% if department.is_project %}du projet{% else %}du département{% endif %}"
+                      data-bs-toggle="modal"
+                      data-bs-target="#removeMemberModal"
+                      data-emp-name="{{ emp.full_name }}"
+                      data-action-url="{% url 'organization:department_remove_employee' department.pk emp.pk %}">
+                <i data-lucide="trash-2" style="width: 14px; height: 14px; stroke: #C62828;"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="text-center py-5">
+            <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+              <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(20, 92, 67, 0.08);">
+                <i data-lucide="users" style="width: 22px; height: 22px; stroke: #145C43;"></i>
+              </div>
+              <div class="fw-semibold text-dark" style="font-size: 0.95rem;">Aucun employé dans {% if department.is_project %}ce projet{% else %}ce département{% endif %} (hors {{ department.head_label|lower }})</div>
+              <div class="small text-muted">Cette structure ne compte actuellement aucun employé rattaché en dehors de son {{ department.head_label|lower }}.</div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal : Affecter des employés existants -->
+{% if is_rh_or_admin %}
+<div class="modal fade" id="addEmployeesModal" tabindex="-1" aria-labelledby="addEmployeesModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 560px;">
+    <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+      <div class="modal-header py-3 px-4" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4;">
+        <div class="d-flex align-items-center gap-2">
+          <div class="rounded-circle d-flex align-items-center justify-content-center"
+               style="width: 36px; height: 36px; background-color: #145C43; color: #fff;">
+            <i data-lucide="user-plus" style="width: 18px; height: 18px; stroke: #fff;"></i>
+          </div>
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="addEmployeesModalLabel" style="color: #145C43; font-size: 1.08rem;">
+              Choisir parmi les employés existants
+            </h5>
+            <div class="text-muted" style="font-size: 0.76rem;">
+              Affecter des collaborateurs à « {{ department.name }} »
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+
+      <form method="post" action="{% url 'organization:department_add_employees' department.pk %}" id="addEmployeesForm" class="d-flex flex-column" style="min-height: 0; overflow: hidden;">
+        {% csrf_token %}
+        <div class="px-4 pt-3 pb-2 border-bottom" style="border-color: #EEF4F0 !important;">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <div class="position-relative flex-grow-1">
+              <i data-lucide="search" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none;"></i>
+              <input type="text" id="addEmpSearchInput" class="form-control form-control-sm"
+                     placeholder="Rechercher par nom, matricule, poste…" autocomplete="off"
+                     style="padding-left: 30px; border-radius: 8px; border-color: #D1DDD6; font-size: 0.84rem;">
+            </div>
+            <span id="addEmpSelectedBadge" class="badge text-nowrap"
+                  style="background-color: rgba(20, 92, 67, 0.1); color: #145C43; border-radius: 6px; padding: 6px 10px; font-size: 0.76rem;">
+              0 sélectionné
+            </span>
+          </div>
+        </div>
+
+        <div class="modal-body px-4 py-3" style="max-height: 360px; overflow-y: auto;">
+          {% if available_employees %}
+          <div class="d-flex flex-column gap-2" id="addEmpList">
+            {% for emp in available_employees %}
+            <div class="p-2.5 rounded-3 border add-emp-option"
+                 data-search="{{ emp.full_name|lower }} {{ emp.matricule|lower }} {{ emp.job_title|default:''|lower }} {{ emp.department.name|default:''|lower }}"
+                 style="background-color: #FAFBFB; border-color: #E2ECE5; transition: background-color 0.15s ease, border-color 0.15s ease;">
+              <label class="d-flex align-items-center justify-content-between mb-0" style="cursor: pointer;">
+                <div class="d-flex align-items-center gap-2.5 min-w-0">
+                  <input type="checkbox" name="employees" value="{{ emp.pk }}"
+                         class="form-check-input mt-0 flex-shrink-0 add-emp-checkbox"
+                         style="border-color: #145C43; cursor: pointer;">
+                  <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                       style="width: 34px; height: 34px; background: rgba(20, 92, 67, 0.09); color: #145C43; font-weight: 700; font-size: 0.76rem;">
+                    {{ emp.first_name|slice:":1" }}{{ emp.last_name|slice:":1" }}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-dark text-truncate" style="font-size: 0.88rem;">{{ emp.full_name }}</div>
+                    <div class="text-muted text-truncate" style="font-size: 0.74rem;">
+                      {% if emp.job_title %}{{ emp.job_title }}{% else %}Collaborateur{% endif %}
+                    </div>
+                  </div>
+                </div>
+                <span class="badge flex-shrink-0 ms-2"
+                      style="background-color: #ffffff; color: #4A6558; border: 1px solid #D0E1D7; border-radius: 6px; font-size: 0.7rem; font-weight: 500;">
+                  {{ emp.department.name|default:"Sans affectation" }}
+                </span>
+              </label>
+              <div class="add-emp-position-wrap mt-2 pt-2 border-top" style="display: none; border-color: #DCE5DF !important;">
+                <input type="text" name="position_{{ emp.pk }}"
+                       class="form-control form-control-sm"
+                       placeholder="{% if department.is_project %}Poste dans le projet (ex : Développeur, Designer…){% else %}Poste dans le département…{% endif %}"
+                       style="border-radius: 7px; border-color: #C7D7CE; font-size: 0.8rem;">
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          <div id="addEmpNoMatch" class="text-center py-4 text-muted small" style="display: none;">
+            Aucun employé ne correspond à votre recherche.
+          </div>
+          {% else %}
+          <div class="text-center py-4">
+            <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-2"
+                 style="width: 44px; height: 44px; background: rgba(20, 92, 67, 0.08); color: #145C43;">
+              <i data-lucide="users" style="width: 20px; height: 20px;"></i>
+            </div>
+            <div class="fw-semibold text-dark" style="font-size: 0.92rem;">Aucun autre employé disponible</div>
+            <div class="small text-muted">Tous les employés actifs font déjà partie de cette structure.</div>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="modal-footer border-0 px-4 py-3 d-flex justify-content-between align-items-center"
+             style="background-color: #F8FAF9; border-top: 1px solid #EEF4F0 !important;">
+          <a href="{% url 'organization:employee_create' %}?department={{ department.pk }}"
+             class="small fw-semibold text-decoration-none d-inline-flex align-items-center gap-1"
+             style="color: #145C43; font-size: 0.8rem;">
+            <i data-lucide="plus-circle" style="width: 14px; height: 14px;"></i>
+            <span>Créer un nouvel employé</span>
+          </a>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm px-3 py-1.5 fw-medium"
+                    data-bs-dismiss="modal"
+                    style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff;">
+              Annuler
+            </button>
+            <button type="submit" id="addEmpSubmitBtn" disabled
+                    class="btn btn-sm px-3 py-1.5 text-white fw-semibold"
+                    style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px;">
+              Affecter
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal : Modifier le poste d'un membre -->
+<div class="modal fade" id="editPositionModal" tabindex="-1" aria-labelledby="editPositionModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+    <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+      <div class="modal-header py-3 px-4" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4;">
+        <h5 class="modal-title fw-bold mb-0" id="editPositionModalLabel" style="color: #145C43; font-size: 1.02rem;">
+          {% if department.is_project %}Poste dans le projet{% else %}Poste dans le département{% endif %}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <form method="post" id="editPositionForm" action="">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <div class="small text-muted mb-2">Collaborateur : <strong class="text-dark" id="editPositionEmpName"></strong></div>
+          <label for="editPositionInput" class="form-label fw-semibold small" style="color: #244234;">
+            {% if department.is_project %}Poste dans « {{ department.name }} »{% else %}Poste dans « {{ department.name }} »{% endif %}
+          </label>
+          <input type="text" name="project_position" id="editPositionInput" class="form-control form-control-sm"
+                 placeholder="Ex : Développeur Backend, UI/UX Designer…"
+                 style="border-radius: 8px; border-color: #D1DDD6; padding: 8px 12px;">
+        </div>
+        <div class="modal-footer border-0 px-4 py-3" style="background-color: #F8FAF9; border-top: 1px solid #EEF4F0 !important;">
+          <button type="button" class="btn btn-sm px-3 py-1.5 fw-medium" data-bs-dismiss="modal"
+                  style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff;">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn-sm px-3 py-1.5 text-white fw-semibold"
+                  style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px;">
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal : Retirer un membre de la structure -->
+<div class="modal fade" id="removeMemberModal" tabindex="-1" aria-labelledby="removeMemberModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 430px;">
+    <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+      <div class="modal-body p-4 text-center">
+        <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3"
+             style="width: 50px; height: 50px; background-color: #FFF0F0; border: 1px solid #FFCDD2;">
+          <i data-lucide="user-minus" style="width: 24px; height: 24px; stroke: #C62828;"></i>
+        </div>
+        <h5 class="fw-bold text-dark mb-2" id="removeMemberModalLabel">
+          Retirer {% if department.is_project %}du projet{% else %}du département{% endif %} ?
+        </h5>
+        <p class="text-muted small mb-4" style="line-height: 1.5;">
+          Voulez-vous retirer <strong class="text-dark" id="removeMemberEmpName"></strong> de « {{ department.name }} » ?
+          <br><span class="text-muted">Sa fiche employé restera conservée dans l'annuaire.</span>
+        </p>
+        <div class="d-flex justify-content-center gap-2">
+          <button type="button" class="btn btn-sm px-3 py-2 fw-medium" data-bs-dismiss="modal"
+                  style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff;">
+            Annuler
+          </button>
+          <form method="post" id="removeMemberForm" action="" class="d-inline m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm px-3 py-2 text-white fw-semibold"
+                    style="background-color: #C62828; border: 1px solid #C62828; border-radius: 8px;">
+              Retirer
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Confirmation Suppression pour la page Détail -->
+<div class="modal fade" id="deleteDeptDetailModal" tabindex="-1" aria-labelledby="deleteDeptDetailModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+    <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+      <div class="modal-body p-4 text-center">
+        <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3"
+             style="width: 54px; height: 54px; background-color: #FFF0F0; border: 1px solid #FFCDD2;">
+          <i data-lucide="trash-2" style="width: 26px; height: 26px; stroke: #C62828;"></i>
+        </div>
+        <h5 class="fw-bold text-dark mb-2" id="deleteDeptDetailModalLabel">Supprimer {% if department.is_project %}le projet{% else %}le département{% endif %} ?</h5>
+        <p class="text-muted small mb-3" style="line-height: 1.5;">
+          Êtes-vous sûr de vouloir supprimer définitivement {% if department.is_project %}le projet{% else %}le département{% endif %} <strong class="text-dark">« {{ department.name }} »</strong> ?
+        </p>
+        <div class="p-2.5 rounded-3 text-start small mb-4" style="background-color: #FFF8E1; border: 1px solid #FFE082; color: #856404; font-size: 0.78rem;">
+          <i data-lucide="alert-triangle" class="me-1 d-inline" style="width: 14px; height: 14px;"></i>
+          Les {{ total_employees }} collaborateur{{ total_employees|pluralize }} resteront dans le système mais ne seront plus rattachés à aucune structure.
+        </div>
+        <div class="d-flex justify-content-center gap-2">
+          <button type="button" class="btn btn-sm px-3 py-2 fw-medium"
+                  data-bs-dismiss="modal"
+                  style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff;">
+            Annuler
+          </button>
+          <form method="post" action="{% url 'organization:department_delete' department.pk %}" class="d-inline m-0">
+            {% csrf_token %}
+            <button type="submit"
+                    class="btn btn-sm px-3 py-2 text-white fw-semibold"
+                    style="background-color: #C62828; border: 1px solid #C62828; border-radius: 8px;">
+              Confirmer la suppression
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    const searchInput = document.getElementById("addEmpSearchInput");
+    const options = document.querySelectorAll("#addEmpList .add-emp-option");
+    const checkboxes = document.querySelectorAll("#addEmpList .add-emp-checkbox");
+    const selectedBadge = document.getElementById("addEmpSelectedBadge");
+    const submitBtn = document.getElementById("addEmpSubmitBtn");
+    const noMatch = document.getElementById("addEmpNoMatch");
+
+    function updateSelectedState() {
+      let count = 0;
+      checkboxes.forEach(function (cb) {
+        const card = cb.closest(".add-emp-option");
+        const posWrap = card ? card.querySelector(".add-emp-position-wrap") : null;
+        if (cb.checked) {
+          count++;
+          if (card) {
+            card.style.backgroundColor = "rgba(20, 92, 67, 0.08)";
+            card.style.borderColor = "#145C43";
+          }
+          if (posWrap) posWrap.style.display = "block";
+        } else {
+          if (card) {
+            card.style.backgroundColor = "#FAFBFB";
+            card.style.borderColor = "#E2ECE5";
+          }
+          if (posWrap) posWrap.style.display = "none";
+        }
+      });
+      if (selectedBadge) {
+        selectedBadge.textContent = count + (count > 1 ? " sélectionnés" : " sélectionné");
+      }
+      if (submitBtn) {
+        submitBtn.disabled = count === 0;
+      }
+    }
+
+    document.querySelectorAll(".edit-position-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.getElementById("editPositionEmpName").textContent = btn.getAttribute("data-emp-name") || "";
+        document.getElementById("editPositionInput").value = btn.getAttribute("data-emp-position") || "";
+        document.getElementById("editPositionForm").action = btn.getAttribute("data-action-url") || "";
+      });
+    });
+
+    document.querySelectorAll(".remove-member-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.getElementById("removeMemberEmpName").textContent = btn.getAttribute("data-emp-name") || "";
+        document.getElementById("removeMemberForm").action = btn.getAttribute("data-action-url") || "";
+      });
+    });
+
+    checkboxes.forEach(function (cb) {
+      cb.addEventListener("change", updateSelectedState);
+    });
+
+    if (searchInput) {
+      searchInput.addEventListener("input", function () {
+        const q = searchInput.value.toLowerCase().trim();
+        let visible = 0;
+        options.forEach(function (opt) {
+          const text = opt.getAttribute("data-search") || "";
+          const match = !q || text.includes(q);
+          opt.style.display = match ? "" : "none";
+          if (match) visible++;
+        });
+        if (noMatch) {
+          noMatch.style.display = (visible === 0 && options.length > 0) ? "" : "none";
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

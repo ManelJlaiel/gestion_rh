@@ -17,8 +17,18 @@ class ContractType(models.TextChoices):
 
 
 class Department(models.Model):
-    """Responsable : Eya Ben Youssef."""
+    """Représente un département OU un projet. Responsable : Eya Ben Youssef."""
 
+    class Kind(models.TextChoices):
+        DEPARTMENT = "DEPT", "Département"
+        PROJECT = "PROJ", "Projet"
+
+    kind = models.CharField(
+        "type",
+        max_length=4,
+        choices=Kind.choices,
+        default=Kind.DEPARTMENT,
+    )
     name = models.CharField("nom", max_length=100, unique=True)
     description = models.TextField(blank=True)
     head = models.ForeignKey(
@@ -32,10 +42,19 @@ class Department(models.Model):
 
     class Meta:
         ordering = ["name"]
-        verbose_name = "département"
+        verbose_name = "département / projet"
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_project(self):
+        return self.kind == self.Kind.PROJECT
+
+    @property
+    def head_label(self):
+        """Libellé du responsable selon le type."""
+        return "Responsable / Team Lead" if self.is_project else "Manager"
 
 
 class Employee(models.Model):
@@ -70,6 +89,7 @@ class Employee(models.Model):
         on_delete=models.SET_NULL,
         related_name="employees",
     )
+    project_position = models.CharField("poste dans le projet", max_length=120, blank=True)
     manager = models.ForeignKey(
         "self",
         verbose_name="manager",
@@ -98,6 +118,35 @@ class Employee(models.Model):
     @property
     def full_name(self):
         return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def display_email(self):
+        return self.email or (self.user.email if self.user else "")
+
+    @property
+    def cv_document(self):
+        """Retourne le document de type CV lié à l'employé s'il existe."""
+        return self.documents.filter(doc_type="CV").first()
+
+    @property
+    def cv_file(self):
+        """Retourne le fichier CV (depuis Document ou depuis la candidature liée)."""
+        doc = self.cv_document
+        if doc and doc.file:
+            return doc.file
+        cand = self.recruitment_candidates.filter(cv_file__isnull=False).exclude(cv_file="").first()
+        if cand and cand.cv_file:
+            return cand.cv_file
+        return None
+
+    @property
+    def has_cv(self):
+        return bool(self.cv_file)
+
+    @property
+    def cv_url(self):
+        f = self.cv_file
+        return f.url if f else None
 
     def clean(self):
         errors = {}
@@ -173,6 +222,7 @@ class Document(models.Model):
         CONTRACT = "CONTRAT", "Contrat"
         CIN = "CIN", "CIN"
         DIPLOMA = "DIPLOME", "Diplôme"
+        CV = "CV", "CV"
         OTHER = "AUTRE", "Autre"
 
     employee = models.ForeignKey(Employee, verbose_name="employé", on_delete=models.CASCADE, related_name="documents")
@@ -198,6 +248,12 @@ class Document(models.Model):
     @property
     def filename(self):
         return os.path.basename(self.file.name)
+
+    @property
+    def uploaded_by_display(self):
+        if not self.uploaded_by:
+            return "Système (Recrutement)"
+        return self.uploaded_by.get_full_name() or self.uploaded_by.username or "—"
 
     def delete(self, *args, **kwargs):
         self.file.delete(save=False)  # supprime aussi le fichier sur le disque

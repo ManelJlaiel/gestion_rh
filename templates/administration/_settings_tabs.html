@@ -1,7 +1,71 @@
-<ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto">
+<style>
+  .settings-nav-pills {
+    display: flex;
+    gap: 8px;
+    padding-bottom: 4px;
+    margin-bottom: 24px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .settings-nav-pills::-webkit-scrollbar {
+    height: 4px;
+  }
+  .settings-nav-pills::-webkit-scrollbar-thumb {
+    background-color: #DCE5DF;
+    border-radius: 4px;
+  }
+  .settings-tab-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: 1px solid #DCE5DF;
+    background-color: #F4F7F5;
+    color: #375345;
+  }
+  .settings-tab-link:hover {
+    background-color: #EBF1EE;
+    color: #145C43;
+    border-color: #CBD8D0;
+  }
+  .settings-tab-link.active {
+    background-color: #145C43 !important;
+    color: #ffffff !important;
+    border-color: #145C43 !important;
+    box-shadow: 0 2px 6px rgba(20, 92, 67, 0.25);
+    font-weight: 600;
+  }
+  .settings-tab-link.active i {
+    color: #ffffff !important;
+  }
+</style>
+
+<div class="settings-nav-pills">
   {% for key, s in sections.items %}
   {% if user.is_admin_role or key == 'types-conges' or key == 'jours-feries' %}
-  <li class="nav-item"><a class="nav-link text-nowrap {% if key == current %}active{% endif %}" href="{% url 'administration:settings' key %}"><i class="bi {{ s.icon }} me-1"></i>{{ s.label }}</a></li>
+  <a class="settings-tab-link {% if key == current %}active{% endif %}" href="{% url 'administration:settings' key %}">
+    {% if key == 'types-conges' %}
+      <i data-lucide="calendar" style="width: 15px; height: 15px;"></i>
+    {% elif key == 'jours-feries' %}
+      <i data-lucide="calendar-days" style="width: 15px; height: 15px;"></i>
+    {% elif key == 'departements' %}
+      <i data-lucide="building-2" style="width: 15px; height: 15px;"></i>
+    {% elif key == 'taux-paie' %}
+      <i data-lucide="percent" style="width: 15px; height: 15px;"></i>
+    {% elif key == 'salaires-roles' %}
+      <i data-lucide="banknote" style="width: 15px; height: 15px;"></i>
+    {% else %}
+      <i class="bi {{ s.icon }}"></i>
+    {% endif %}
+    <span>{{ s.label }}</span>
+  </a>
   {% endif %}
   {% endfor %}
-</ul>
+</div>

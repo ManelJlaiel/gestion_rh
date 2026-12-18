@@ -45,6 +45,7 @@ def leave_list(request):
     }
 
     page = Paginator(leaves, 15).get_page(request.GET.get("page"))
+    my_employee = getattr(request.user, "employee_profile", None)
     return render(
         request,
         "leaves/leave_list.html",
@@ -57,6 +58,7 @@ def leave_list(request):
             "selected_type": type_filter,
             "q": q,
             "employees": Employee.objects.filter(is_active=True).order_by("last_name"),
+            "my_employee": my_employee,
         },
     )
 

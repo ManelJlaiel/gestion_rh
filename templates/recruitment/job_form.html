@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+{% block title %}Modifier l'offre : {{ job.title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0" style="max-width: 950px;">
+
+  <!-- Bouton Retour -->
+  <div class="mb-3">
+    <a href="{% url 'recruitment:job_detail' job.pk %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5" style="border-radius: 7px; border-color: #DCE5DF; font-size: 0.82rem;">
+      <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i>
+      <span>Retour à l'offre</span>
+    </a>
+  </div>
+
+  <!-- Carte Formulaire -->
+  <div class="card border shadow-sm mb-4" style="border-color: #E2E8E4 !important; border-radius: 14px; overflow: hidden;">
+    
+    <!-- En-tête -->
+    <div class="p-3 p-md-4 d-flex justify-content-between align-items-center flex-wrap gap-3"
+         style="background: linear-gradient(135deg, rgba(20, 92, 67, 0.08), rgba(20, 92, 67, 0.02)); border-bottom: 1px solid #E2E8E4;">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <div class="rounded-circle d-flex align-items-center justify-content-center text-white"
+               style="width: 36px; height: 36px; background-color: #145C43;">
+            <i data-lucide="edit-3" style="width: 18px; height: 18px;"></i>
+          </div>
+          <div>
+            <h1 class="h4 mb-0 fw-bold text-dark">Modifier l'offre d'emploi</h1>
+            <div class="text-muted small mt-0.5">{{ job.title }} &bull; Réf. #{{ job.pk }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'recruitment:job_detail' job.pk %}" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px;">
+          Annuler
+        </a>
+      </div>
+    </div>
+
+    <!-- Formulaire -->
+    <form method="post" action="{% url 'recruitment:job_edit' job.pk %}" id="editJobForm" class="p-3 p-md-4 bg-white">
+      {% csrf_token %}
+      {{ form.skills_raw }}
+
+      {% if form.errors %}
+      <div class="alert alert-danger mb-4 py-2 px-3 small rounded-3">
+        <strong>Veuillez corriger les erreurs :</strong>
+        <ul class="mb-0 mt-1">
+          {% for field, errors in form.errors.items %}
+            {% for error in errors %}
+              <li>{{ field }} : {{ error }}</li>
+            {% endfor %}
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <!-- SECTION 1 : INFORMATIONS GÉNÉRALES -->
+      <div class="mb-4">
+        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom" style="color: #145C43; border-color: #E2E8E4 !important;">
+          <i data-lucide="info" style="width: 16px; height: 16px;"></i>
+          <h6 class="mb-0 fw-bold text-uppercase" style="letter-spacing: 0.04em; font-size: 0.85rem;">
+            1. Informations générales
+          </h6>
+        </div>
+
+        <div class="row g-3">
+          <!-- Titre du poste -->
+          <div class="col-12">
+            <label class="form-label fw-bold small text-secondary">
+              Titre du poste <span class="text-danger">*</span>
+            </label>
+            {{ form.title }}
+          </div>
+
+          <!-- Département -->
+          <div class="col-md-4">
+            <label class="form-label fw-bold small text-secondary">
+              Département
+            </label>
+            {{ form.department }}
+          </div>
+
+          <!-- Type de contrat -->
+          <div class="col-md-4">
+            <label class="form-label fw-bold small text-secondary">
+              Type de contrat <span class="text-danger">*</span>
+            </label>
+            {{ form.contract_type }}
+          </div>
+
+          <!-- Statut de l'offre (Active / En pause / Clôturée) -->
+          <div class="col-md-4">
+            <label class="form-label fw-bold small text-secondary">
+              Statut de l'offre <span class="text-danger">*</span>
+            </label>
+            {{ form.status }}
+            <div class="form-text small text-muted">Active, En pause ou Clôturée.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2 : DESCRIPTION DU POSTE -->
+      <div class="mb-4">
+        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom" style="color: #145C43; border-color: #E2E8E4 !important;">
+          <i data-lucide="file-text" style="width: 16px; height: 16px;"></i>
+          <h6 class="mb-0 fw-bold text-uppercase" style="letter-spacing: 0.04em; font-size: 0.85rem;">
+            2. Description du poste
+          </h6>
+        </div>
+
+        <div>
+          <label class="form-label fw-bold small text-secondary">
+            Description détaillée du poste <span class="text-danger">*</span>
+          </label>
+          {{ form.description }}
+          <div class="form-text text-muted small mt-1">
+            Missions principales, responsabilités et environnement de travail.
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3 : COMPÉTENCES REQUISES (TAGS) -->
+      <div class="mb-4">
+        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom" style="color: #145C43; border-color: #E2E8E4 !important;">
+          <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i>
+          <h6 class="mb-0 fw-bold text-uppercase" style="letter-spacing: 0.04em; font-size: 0.85rem;">
+            3. Compétences requises (Tags)
+          </h6>
+        </div>
+
+        <div>
+          <label class="form-label fw-bold small text-secondary">
+            Compétences techniques &amp; outils
+          </label>
+          <div class="input-group mb-2">
+            <input type="text" id="editSkillInput" class="form-control" placeholder="Ajouter une compétence (ex. Python, Django, React, SQL…)">
+            <button type="button" id="editAddSkillBtn" class="btn text-white px-3 fw-semibold" style="background-color: #145C43;">
+              <i data-lucide="plus" style="width: 15px; height: 15px;"></i> Ajouter
+            </button>
+          </div>
+
+          <!-- Conteneur des tags -->
+          <div id="editSkillsContainer" class="d-flex flex-wrap gap-2 p-2.5 rounded-2 bg-light border" style="min-height: 48px; border-color: #E2E8E4 !important;">
+            <span class="text-muted small align-self-center fst-italic" id="editEmptySkillsHint">Aucune compétence ajoutée.</span>
+          </div>
+
+          <!-- Suggestions rapides -->
+          <div class="d-flex align-items-center gap-1.5 mt-2 flex-wrap">
+            <span class="text-muted small me-1">Suggestions rapides :</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">Python</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">Django</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">FastAPI</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">React</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">TypeScript</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">PostgreSQL</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">Docker</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 quick-skill-btn" style="font-size: 0.72rem;">Git</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 4 : CRITÈRES REQUIS DU CANDIDAT -->
+      <div class="mb-4">
+        <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom" style="color: #145C43; border-color: #E2E8E4 !important;">
+          <i data-lucide="award" style="width: 16px; height: 16px;"></i>
+          <h6 class="mb-0 fw-bold text-uppercase" style="letter-spacing: 0.04em; font-size: 0.85rem;">
+            4. Critères requis du candidat
+          </h6>
+        </div>
+
+        <div class="row g-3">
+          <!-- Expérience minimale -->
+          <div class="col-md-6">
+            <label class="form-label fw-bold small text-secondary">
+              Expérience minimale <span class="text-danger">*</span>
+            </label>
+            {{ form.min_experience }}
+          </div>
+
+          <!-- Niveau d'études -->
+          <div class="col-md-6">
+            <label class="form-label fw-bold small text-secondary">
+              Niveau d'études <span class="text-danger">*</span>
+            </label>
+            {{ form.education_level }}
+          </div>
+
+          <!-- Certifications -->
+          <div class="col-12">
+            <label class="form-label fw-bold small text-secondary">
+              Certifications &amp; Qualifications additionnelles (facultatif)
+            </label>
+            {{ form.certifications }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Boutons d'action -->
+      <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-4" style="border-color: #E2E8E4 !important;">
+        <button type="button" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1.5"
+                data-bs-toggle="modal" data-bs-target="#deleteJobModal">
+          <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
+          <span>Supprimer cette offre</span>
+        </button>
+
+        <div class="d-flex gap-2">
+          <a href="{% url 'recruitment:job_detail' job.pk %}" class="btn btn-light border px-3" style="border-radius: 8px;">
+            Annuler
+          </a>
+          <button type="submit" class="btn text-white fw-semibold px-4 d-inline-flex align-items-center gap-1.5"
+                  style="background-color: #145C43; border-radius: 8px;">
+            <i data-lucide="check" style="width: 16px; height: 16px;"></i>
+            <span>Enregistrer les modifications</span>
+          </button>
+        </div>
+      </div>
+
+    </form>
+
+  </div>
+
+</div>
+
+<!-- MODAL DE CONFIRMATION DE SUPPRESSION -->
+<div class="modal fade" id="deleteJobModal" tabindex="-1" aria-labelledby="deleteJobModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 12px; overflow: hidden; border: 1px solid #FECACA;">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2" id="deleteJobModalLabel">
+          <i data-lucide="alert-triangle" style="width: 18px; height: 18px;"></i>
+          <span>Confirmer la suppression</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="mb-2">Êtes-vous sûr de vouloir supprimer définitivement l'offre d'emploi :</p>
+        <p class="fw-bold text-dark fs-6 bg-light p-2.5 rounded-2 border mb-3">« {{ job.title }} »</p>
+        <div class="alert alert-warning small mb-0 py-2">
+          <i data-lucide="info" style="width: 14px; height: 14px;" class="me-1"></i>
+          Cette action supprimera également les <strong>{{ job.candidates.count }}</strong> candidature(s) associée(s) à cette offre.
+        </div>
+      </div>
+      <div class="modal-footer bg-light border-top">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+        <form method="post" action="{% url 'recruitment:job_delete' job.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-danger fw-semibold d-inline-flex align-items-center gap-1">
+            <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+            <span>Oui, supprimer définitivement</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPT GESTION DES TAGS -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+
+  const hiddenInput = document.getElementById("id_skills_json");
+  const container = document.getElementById("editSkillsContainer");
+  const skillInput = document.getElementById("editSkillInput");
+  const addBtn = document.getElementById("editAddSkillBtn");
+  const emptyHint = document.getElementById("editEmptySkillsHint");
+
+  let skills = [];
+
+  // Charger les compétences existantes
+  if (hiddenInput && hiddenInput.value) {
+    try {
+      const parsed = JSON.parse(hiddenInput.value);
+      if (Array.isArray(parsed)) {
+        skills = parsed;
+      }
+    } catch(e) {
+      if (hiddenInput.value.trim()) {
+        skills = hiddenInput.value.split(",").map(s => s.trim()).filter(Boolean);
+      }
+    }
+  }
+
+  function renderTags() {
+    container.querySelectorAll(".skill-badge").forEach(el => el.remove());
+
+    if (skills.length === 0) {
+      if (emptyHint) emptyHint.style.display = "block";
+    } else {
+      if (emptyHint) emptyHint.style.display = "none";
+      skills.forEach((skill, index) => {
+        const badge = document.createElement("span");
+        badge.className = "skill-badge badge d-inline-flex align-items-center gap-1 px-2.5 py-1.5";
+        badge.style.cssText = "background-color: #EBF4F0; color: #145C43; border: 1px solid #CCE0D6; font-size: 0.8rem; font-weight: 600; border-radius: 6px;";
+        badge.innerHTML = `
+          <span>${skill}</span>
+          <button type="button" class="btn-close" style="font-size: 0.55rem; width: 8px; height: 8px; filter: invert(30%) sepia(20%) saturate(600%) hue-rotate(110deg);" aria-label="Supprimer" data-index="${index}"></button>
+        `;
+        badge.querySelector(".btn-close").addEventListener("click", function() {
+          removeSkill(index);
+        });
+        container.appendChild(badge);
+      });
+    }
+
+    if (hiddenInput) {
+      hiddenInput.value = JSON.stringify(skills);
+    }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function addSkill(text) {
+    const val = text.trim();
+    if (!val) return;
+    if (!skills.some(s => s.toLowerCase() === val.toLowerCase())) {
+      skills.push(val);
+      renderTags();
+    }
+    if (skillInput) skillInput.value = "";
+  }
+
+  function removeSkill(index) {
+    skills.splice(index, 1);
+    renderTags();
+  }
+
+  if (addBtn) {
+    addBtn.addEventListener("click", function() {
+      if (skillInput) addSkill(skillInput.value);
+    });
+  }
+
+  if (skillInput) {
+    skillInput.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addSkill(skillInput.value);
+      }
+    });
+  }
+
+  document.querySelectorAll(".quick-skill-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+      addSkill(this.textContent.trim());
+    });
+  });
+
+  renderTags();
+});
+</script>
+{% endblock %}

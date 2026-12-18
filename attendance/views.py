@@ -2,7 +2,8 @@ from datetime import date, datetime, time
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q, Sum
+from django.db.models import Q, Sum, Value
+from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -32,21 +33,43 @@ def attendance_dashboard(request):
     role_filter = request.GET.get("role", "")
     q = request.GET.get("q", "").strip()
 
-    # Seuls les employés et managers sont soumis au pointage (pas le RH ni l'Admin)
+    # Tous les employés soumis au pointage (employés, managers, RH). L'Admin ne pointe pas.
     employees = (
         Employee.objects.filter(is_active=True)
-        .exclude(user__role__in=["RH", "ADMIN"])
+        .exclude(Q(user__role="ADMIN") | Q(user__is_superuser=True))
         .select_related("department", "user")
         .order_by("last_name", "first_name")
     )
-    if dept_id:
+
+    # ── MANAGER : ne voit que les employés de son département ────────────────
+    is_manager = user.role == "MANAGER" and not user.is_admin_role
+    manager_department = None
+    if is_manager:
+        my_emp = getattr(user, "employee_profile", None)
+        manager_department = my_emp.department if my_emp else None
+        if manager_department:
+            employees = employees.filter(department=manager_department)
+        else:
+            employees = employees.none()
+
+    if dept_id and not is_manager:
         employees = employees.filter(department_id=dept_id)
     if role_filter:
         employees = employees.filter(user__role=role_filter)
     if q:
-        employees = employees.filter(
-            Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(matricule__icontains=q)
+        employees = employees.annotate(
+            full_name_concat=Concat("first_name", Value(" "), "last_name")
         )
+        q_filter = (
+            Q(first_name__icontains=q)
+            | Q(last_name__icontains=q)
+            | Q(full_name_concat__icontains=q)
+            | Q(matricule__icontains=q)
+            | Q(user__username__icontains=q)
+        )
+        if q.isdigit():
+            q_filter |= Q(id=int(q))
+        employees = employees.filter(q_filter)
 
     attendances_map = {
         att.employee_id: att
@@ -78,8 +101,12 @@ def attendance_dashboard(request):
     default_annual = annual_leave_type.annual_days if annual_leave_type else 30
 
     now_time = timezone.localtime().time()
+    work_start = getattr(settings, "WORK_START_TIME", time(9, 0))
     work_end = getattr(settings, "WORK_END_TIME", time(17, 0))
+    is_late = now_time > work_start
     is_past_5pm = now_time >= work_end
+    clock_in_class = "btn-warning" if is_late else "btn-primary"
+    clock_in_status = Attendance.Status.LATE if is_late else Attendance.Status.PRESENT
 
     rows = []
     present_count = 0
@@ -104,18 +131,38 @@ def attendance_dashboard(request):
         is_limit_reached = (days_taken >= annual_limit) if annual_limit > 0 else False
 
         is_auto_absent = False
+        status_code = ""
+        status_display = ""
+
         if current_leave:
             on_leave_count += 1
-        if att:
+            status_code = "LEAVE"
+            status_display = "En congé"
+        elif att:
             if att.status == Attendance.Status.PRESENT:
                 present_count += 1
+                status_code = "PRESENT"
+                status_display = "Présent"
             elif att.status == Attendance.Status.LATE:
                 late_count += 1
+                status_code = "LATE"
+                status_display = "En retard"
             elif att.status == Attendance.Status.ABSENT:
                 absent_count += 1
+                status_code = "ABSENT"
+                status_display = "Absent"
         elif not current_leave and ((selected_date == timezone.localdate() and is_past_5pm) or (selected_date < timezone.localdate())):
             absent_count += 1
             is_auto_absent = True
+            status_code = "AUTO_ABSENT"
+            status_display = "Absent"
+        elif selected_date == timezone.localdate():
+            status_code = "PENDING"
+            status_display = "En attente"
+        else:
+            absent_count += 1
+            status_code = "ABSENT"
+            status_display = "Absent"
 
         rows.append({
             "employee": emp,
@@ -127,15 +174,18 @@ def attendance_dashboard(request):
             "remaining_days": remaining_days,
             "is_limit_reached": is_limit_reached,
             "is_auto_absent": is_auto_absent,
-            "role_display": emp.user.get_role_display() if emp.user else "—",
-            "role": emp.user.role if emp.user else "",
+            "status_code": status_code,
+            "status_display": status_display,
+            "role_display": emp.user.get_role_display() if emp.user else "Employé",
+            "role": emp.user.role if emp.user else "EMPLOYE",
         })
 
-    my_employee = user.employee_profile
+    my_employee = getattr(user, "employee_profile", None)
     my_today_attendance = Attendance.objects.filter(employee=my_employee, date=timezone.localdate()).first() if my_employee else None
 
     from accounts.models import User as UserModel
-    departments = Department.objects.all().order_by("name")
+    # Managers only see their own department; no dept filter needed for them.
+    departments = Department.objects.all().order_by("name") if not is_manager else Department.objects.none()
     leave_types = LeaveType.objects.all().order_by("name")
     roles = UserModel.Role.choices  # [('EMPLOYE', 'Employé'), ('MANAGER', 'Manager'), …]
 
@@ -143,6 +193,10 @@ def attendance_dashboard(request):
         "selected_date": selected_date,
         "is_today": selected_date == timezone.localdate(),
         "is_past_5pm": is_past_5pm,
+        "clock_in_class": clock_in_class,
+        "clock_in_status": clock_in_status,
+        "is_late": is_late,
+        "can_manage_attendance": user.is_admin_role or user.role == "RH",
         "rows": rows,
         "departments": departments,
         "leave_types": leave_types,
@@ -157,6 +211,8 @@ def attendance_dashboard(request):
         "on_leave_count": on_leave_count,
         "my_today_attendance": my_today_attendance,
         "my_employee": my_employee,
+        "is_manager_view": is_manager,
+        "manager_department": manager_department,
     }
     return render(request, "attendance/dashboard.html", context)
 
@@ -231,33 +287,47 @@ def mark_attendance(request):
 @login_required
 @require_POST
 def add_leave(request):
-    """Enregistre un congé pour un employé."""
+    """Enregistre une demande ou attribution de congé pour un employé."""
     user = request.user
-    if not (user.is_admin_role or user.role == "RH"):
-        messages.error(request, "Seul le service RH ou un administrateur peut enregistrer un congé.")
-        return redirect("attendance:dashboard")
+    emp_profile = getattr(user, "employee_profile", None)
+    is_rh_admin = user.is_admin_role or user.role == "RH"
+    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER")
 
-    emp_id = request.POST.get("employee_id")
+    if not is_rh_admin:
+        if not emp_profile:
+            messages.error(request, "Aucun profil employé n'est associé à votre compte.")
+            return redirect(next_url or "home")
+        employee = emp_profile
+    else:
+        emp_id = request.POST.get("employee_id")
+        if not emp_id and emp_profile:
+            emp_id = emp_profile.id
+        if not emp_id:
+            messages.error(request, "Aucun profil employé n'est associé à cette demande.")
+            return redirect(next_url or "attendance:dashboard")
+        employee = get_object_or_404(Employee, pk=emp_id)
+
     leave_type_id = request.POST.get("leave_type_id")
     start_date_str = request.POST.get("start_date")
     end_date_str = request.POST.get("end_date")
     reason = request.POST.get("reason", "").strip()
 
-    employee = get_object_or_404(Employee, pk=emp_id)
     leave_type = get_object_or_404(LeaveType, pk=leave_type_id)
+    fallback_redirect = next_url or ("attendance:dashboard" if is_rh_admin else "home")
 
     try:
         start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
         end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
     except (ValueError, TypeError):
         messages.error(request, "Dates de congé invalides.")
-        return redirect("attendance:dashboard")
+        return redirect(fallback_redirect)
 
     if end_date < start_date:
         messages.error(request, "La date de fin ne peut pas précéder la date de début.")
-        return redirect("attendance:dashboard")
+        return redirect(fallback_redirect)
 
     days_count = (end_date - start_date).days + 1
+    status = LeaveRequest.Status.APPROVED if is_rh_admin else LeaveRequest.Status.PENDING
 
     leave = LeaveRequest.objects.create(
         employee=employee,
@@ -265,15 +335,32 @@ def add_leave(request):
         start_date=start_date,
         end_date=end_date,
         days_count=days_count,
-        status=LeaveRequest.Status.APPROVED,
+        status=status,
         reason=reason,
     )
+
+    doc_file = request.FILES.get("justificatif") or request.FILES.get("document")
+    if doc_file:
+        from organization.models import Document
+        Document.objects.create(
+            employee=employee,
+            doc_type=Document.DocType.OTHER,
+            title=f"Justificatif congé {leave_type.name} ({start_date:%d/%m/%Y})",
+            file=doc_file,
+            uploaded_by=user,
+        )
 
     log_action(
         user,
         AuditLog.Action.CREATE,
         leave,
-        f"Congé accordé à {employee.full_name} : {leave_type.name} du {start_date:%d/%m} au {end_date:%d/%m} ({days_count} j)",
+        f"Congé pour {employee.full_name} : {leave_type.name} du {start_date:%d/%m} au {end_date:%d/%m} ({days_count} j)",
     )
-    messages.success(request, f"Congé enregistré pour {employee.full_name} ({days_count} jour{'s' if days_count > 1 else ''}).")
-    return redirect(f"/pointage/?date={start_date}")
+    if is_rh_admin:
+        messages.success(request, f"Congé enregistré pour {employee.full_name} ({days_count} jour{'s' if days_count > 1 else ''}).")
+        if not next_url:
+            return redirect(f"/pointage/?date={start_date}")
+    else:
+        messages.success(request, f"Votre demande de congé ({days_count} jour{'s' if days_count > 1 else ''}) a été enregistrée avec succès.")
+
+    return redirect(fallback_redirect)

@@ -27,7 +27,14 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-change-me")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:8001",
+    "http://127.0.0.1:8001",
+]
 
 
 # Application definition
@@ -49,6 +56,7 @@ INSTALLED_APPS = [
     "payroll",
     "audit",
     "administration",
+    "recruitment",
 ]
 
 MIDDLEWARE = [
@@ -147,6 +155,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # Fichiers téléversés (documents des employés) : jamais servis publiquement,
 # le téléchargement passe par une vue qui contrôle les droits.
 MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "/media/"
 
 # Limitation de débit sur la connexion (accounts.views.RateLimitedLoginView)
 LOGIN_MAX_ATTEMPTS = 5

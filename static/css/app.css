@@ -231,7 +231,15 @@ aside.sidebar.collapsed,
   white-space: nowrap;
 }
 
-/* Lucide icons inside sidebar */
+/* Lucide icons general & sidebar */
+[data-lucide],
+.lucide {
+  display: inline-block;
+  vertical-align: -0.15em;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
 .sidebar [data-lucide],
 .sidebar .lucide {
   width: 17px;

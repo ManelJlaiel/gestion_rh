@@ -1,0 +1,159 @@
+<!-- MODAL AJOUT DE DOCUMENT (Design identique à l'upload CV) -->
+<div class="modal fade" id="uploadDocumentModal" tabindex="-1" aria-labelledby="uploadDocumentModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
+    <div class="modal-content" style="border-radius: 14px; border: 1px solid #DCE5DF; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);">
+      
+      <!-- Modal Header -->
+      <div class="modal-header py-3 px-4" style="background-color: var(--fg-light, rgba(20,92,67,0.08)); border-bottom: 1px solid #E2E8E4;">
+        <div class="d-flex align-items-center gap-2">
+          <div class="rounded-circle d-flex align-items-center justify-content-center"
+               style="width: 36px; height: 36px; background-color: var(--fg-primary, #145C43); color: #fff;">
+            <i data-lucide="file-up" style="width: 18px; height: 18px; stroke: #fff;"></i>
+          </div>
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="uploadDocumentModalLabel" style="color: var(--fg-primary, #145C43); font-size: 1.15rem;">
+              Ajouter un document
+            </h5>
+            <div class="text-muted" style="font-size: 0.76rem;">CIN, Diplôme, CV, Contrat ou autre pièce justificative</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+
+      <form method="post" action="{% if employee %}{% url 'organization:document_upload' employee.pk %}{% else %}{% url 'organization:document_upload_global' %}{% endif %}" enctype="multipart/form-data" id="uploadDocForm">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        
+        <div class="modal-body p-4">
+
+          {% if not employee and all_employees %}
+          <!-- Sélection de l'employé (si liste globale + RH/Admin) -->
+          <div class="mb-3">
+            <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.82rem;">
+              Collaborateur concerné <span class="text-danger">*</span>
+            </label>
+            <select name="employee" class="form-select form-select-sm" required id="modalDocEmployee" style="border-radius: 8px; border-color: #DCE5DF;">
+              <option value="">Sélectionnez un employé...</option>
+              {% for emp in all_employees %}
+              <option value="{{ emp.pk }}">{{ emp.matricule }} — {{ emp.full_name }}{% if emp.department %} ({{ emp.department }}){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% elif employee %}
+          <!-- Rappel de l'employé concerné -->
+          <div class="p-2.5 rounded-2 mb-3 d-flex align-items-center gap-2" style="background:#F4F7F5; border:1px solid #DCE5DF;">
+            <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width:28px;height:28px;background:#145C43;color:#fff;font-size:0.75rem;">
+              {{ employee.first_name|first|upper }}{{ employee.last_name|first|upper }}
+            </div>
+            <div>
+              <div class="fw-bold text-dark" style="font-size:0.84rem;">{{ employee.full_name }}</div>
+              <div class="text-muted small" style="font-size:0.72rem;">Matricule : {{ employee.matricule }}{% if employee.job_title %} · {{ employee.job_title }}{% endif %}</div>
+            </div>
+          </div>
+          {% else %}
+          <!-- Utilisateur non-RH : document attaché à son propre profil -->
+          <div class="p-2 rounded-2 mb-3 d-flex align-items-center gap-2" style="background:#F4F7F5; border:1px solid #DCE5DF;">
+            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:28px;height:28px;background:#145C43;color:#fff;">
+              <i data-lucide="user" style="width:14px;height:14px;"></i>
+            </div>
+            <div>
+              <div class="fw-semibold text-dark" style="font-size:0.84rem;">{{ request.user.get_full_name|default:request.user.username }}</div>
+              <div class="text-muted" style="font-size:0.72rem;">Ce document sera ajouté à votre dossier personnel.</div>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="row g-2 mb-3">
+            <!-- Type de document -->
+            <div class="col-sm-5">
+              <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.82rem;">
+                Type de document <span class="text-danger">*</span>
+              </label>
+              <select name="doc_type" class="form-select form-select-sm" required id="modalDocType" style="border-radius: 8px; border-color: #DCE5DF;">
+                <option value="CIN">CIN</option>
+                <option value="DIPLOME">Diplôme</option>
+                <option value="CV">CV</option>
+                <option value="CONTRAT">Contrat</option>
+                <option value="AUTRE">Autre</option>
+              </select>
+            </div>
+
+            <!-- Titre du document -->
+            <div class="col-sm-7">
+              <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.82rem;">
+                Titre du document <span class="text-danger">*</span>
+              </label>
+              <input type="text" name="title" class="form-control form-control-sm" required id="modalDocTitle"
+                     placeholder="Ex : CIN, Diplôme d'ingénieur..." value="CIN"
+                     style="border-radius: 8px; border-color: #DCE5DF;">
+            </div>
+          </div>
+
+          <!-- Zone de téléversement propre & moderne (Identique à l'upload CV) -->
+          <div class="p-4 rounded-3 text-center"
+               style="border: 2px dashed #B8D1C4; background-color: #F8FAF9; transition: border-color 0.15s ease;">
+            <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+                 style="width: 48px; height: 48px; background-color: rgba(20, 92, 67, 0.08); color: var(--fg-primary, #145C43);">
+              <i data-lucide="upload-cloud" style="width: 24px; height: 24px;"></i>
+            </div>
+            <h6 class="fw-bold text-dark mb-1" style="font-size: 0.9rem;">Sélectionnez le fichier du document</h6>
+            <p class="text-muted small mb-3" style="font-size: 0.76rem;">
+              Formats acceptés : PDF, PNG, JPG, JPEG, DOC, DOCX.<br>Taille maximale : 10 Mo.
+            </p>
+            
+            <div class="d-flex justify-content-center">
+              <div style="max-width: 360px; width: 100%;">
+                <input type="file" name="file" class="form-control form-control-sm" required
+                       accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" id="modalDocFile"
+                       style="border-radius: 8px; border-color: #DCE5DF;">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-text text-muted small mt-2 text-center" style="font-size: 0.72rem;">
+            <i data-lucide="shield-check" style="width: 12px; height: 12px; display: inline-block;"></i> Stockage local sécurisé dans le dossier employé
+          </div>
+
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="modal-footer py-2.5 px-4" style="background-color: var(--sage-bg, #F4F7F5); border-top: 1px solid #E2E8E4;">
+          <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal" style="border-radius: 7px;">Annuler</button>
+          <button type="submit" class="btn btn-sm text-white fw-semibold px-4 d-inline-flex align-items-center gap-1.5 shadow-sm"
+                  style="background-color: var(--fg-primary, #145C43); border-radius: 7px;">
+            <i data-lucide="check" style="width: 14px; height: 14px;"></i>
+            <span>Enregistrer le document</span>
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const typeSelect = document.getElementById("modalDocType");
+  const titleInput = document.getElementById("modalDocTitle");
+
+  if (typeSelect && titleInput) {
+    const titlesMap = {
+      "CIN": "CIN",
+      "DIPLOME": "Diplôme",
+      "CV": "Curriculum Vitae (CV)",
+      "CONTRAT": "Contrat de travail",
+      "AUTRE": "Document justificatif"
+    };
+    typeSelect.addEventListener("change", function() {
+      if (titlesMap[this.value]) {
+        titleInput.value = titlesMap[this.value];
+      }
+    });
+  }
+
+  // Initialisation Lucide icons dans la modale
+  if (typeof lucide !== 'undefined') {
+    lucide.createIcons();
+  }
+});
+</script>

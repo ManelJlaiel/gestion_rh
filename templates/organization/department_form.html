@@ -1,107 +1,293 @@
 {% extends "base.html" %}
-{% block title %}{% if form.instance.pk %}Modifier le département{% else %}Nouveau département{% endif %}{% endblock %}
+{% block title %}{% if form.instance.pk %}Modifier{% else %}Nouveau département / projet{% endif %}{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0" style="max-width: 780px;">
-  <!-- Fil d'Ariane -->
+<style>
+  .dept-form-card {
+    background-color: #ffffff;
+    border: 1px solid #DCE5DF;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(20, 92, 67, 0.05);
+  }
+  .dept-form-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #244234;
+    margin-bottom: 6px;
+  }
+  .dept-form-card .form-control,
+  .dept-form-card .form-select {
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6 !important;
+    background-color: #ffffff !important;
+    font-size: 0.88rem !important;
+    color: #2D4A3E !important;
+    padding: 8px 12px !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+  }
+  .dept-form-card .form-control:hover,
+  .dept-form-card .form-select:hover { border-color: #145C43 !important; }
+  .dept-form-card .form-control:focus,
+  .dept-form-card .form-select:focus {
+    border-color: #145C43 !important;
+    box-shadow: 0 0 0 3px rgba(20, 92, 67, 0.14) !important;
+    outline: none !important;
+  }
+  .dept-input-icon {
+    background-color: #F8FAF9 !important;
+    border: 1px solid #D1DDD6 !important;
+    border-right: none !important;
+    border-radius: 8px 0 0 8px !important;
+    color: #5A7366 !important;
+    width: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dept-input-group .form-control,
+  .dept-input-group .form-select { border-radius: 0 8px 8px 0 !important; }
+
+  /* Type toggle pills */
+  .kind-toggle { display: flex; gap: 10px; }
+  .kind-toggle label {
+    flex: 1;
+    cursor: pointer;
+    border: 2px solid #D1DDD6;
+    border-radius: 10px;
+    padding: 12px 16px;
+    text-align: center;
+    transition: all 0.18s ease;
+    background: #fff;
+  }
+  .kind-toggle input[type=radio] { display: none; }
+  .kind-toggle input[type=radio]:checked + label {
+    border-color: #145C43;
+    background-color: rgba(20, 92, 67, 0.07);
+    color: #145C43;
+  }
+  .kind-toggle label .kind-icon {
+    display: block;
+    margin: 0 auto 6px;
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .kind-toggle input[type=radio]:checked + label .kind-icon { background-color: rgba(20,92,67,0.12); }
+</style>
+
+<div class="container-fluid px-0" style="max-width: 760px;">
+  <!-- Breadcrumb -->
   <nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb small">
-      <li class="breadcrumb-item"><a href="{% url 'organization:department_list' %}" class="text-decoration-none">Départements</a></li>
-      <li class="breadcrumb-item active" aria-current="page">{% if form.instance.pk %}Modifier {{ form.instance.name }}{% else %}Nouveau département{% endif %}</li>
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item">
+        <a href="{% url 'organization:department_list' %}" class="text-decoration-none fw-semibold" style="color:#145C43;">Départements & Projets</a>
+      </li>
+      {% if form.instance.pk %}
+      <li class="breadcrumb-item">
+        <a href="{% url 'organization:department_detail' form.instance.pk %}" class="text-decoration-none fw-semibold" style="color:#145C43;">{{ form.instance.name }}</a>
+      </li>
+      <li class="breadcrumb-item active text-muted" aria-current="page">Modifier</li>
+      {% else %}
+      <li class="breadcrumb-item active text-muted" aria-current="page">Nouveau</li>
+      {% endif %}
     </ol>
   </nav>
 
-  <!-- En-tête de page -->
+  <!-- En-tête -->
   <div class="d-flex align-items-center gap-3 mb-4">
-    <div class="rounded-3 bg-primary bg-opacity-10 p-3 text-primary">
-      <i class="bi bi-diagram-3 fs-3"></i>
+    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+         id="form-header-icon"
+         style="width:48px;height:48px;background:linear-gradient(135deg,#174D3B,#0d3125);box-shadow:0 4px 10px rgba(23,77,59,0.28);">
+      <i data-lucide="building-2" style="width:24px;height:24px;stroke:#fff;stroke-width:2.2;" id="form-header-lucide"></i>
     </div>
     <div>
-      <h1 class="h3 mb-1 fw-bold text-dark">
-        {% if form.instance.pk %}Modifier le département{% else %}Nouveau département{% endif %}
+      <h1 class="h4 mb-1 fw-bold" style="color:#145C43;" id="form-header-title">
+        {% if form.instance.pk %}Modifier{% else %}Nouveau département / projet{% endif %}
       </h1>
-      <p class="text-muted small mb-0">
-        {% if form.instance.pk %}
-          Mettez à jour les attributions ou le responsable du département <strong>{{ form.instance.name }}</strong>.
-        {% else %}
-          Créez une nouvelle structure organisationnelle et désignez son responsable.
-        {% endif %}
+      <p class="text-muted small mb-0" id="form-header-sub">
+        {% if form.instance.pk %}Mettez à jour les informations de <strong>{{ form.instance.name }}</strong>.
+        {% else %}Créez un nouveau département ou projet et désignez son responsable.{% endif %}
       </p>
     </div>
   </div>
 
-  <!-- Carte du formulaire -->
-  <div class="card border-0 shadow-sm rounded-3">
+  <div class="card dept-form-card">
     <div class="card-body p-4 p-md-5">
       <form method="post" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
-        <div class="alert alert-danger py-2 mb-4 d-flex align-items-center gap-2">
-          <i class="bi bi-exclamation-triangle-fill"></i>
-          <div>{{ form.non_field_errors|join:" " }}</div>
+        <div class="alert alert-danger py-2 px-3 mb-4 d-flex align-items-center gap-2 rounded-3 border-0" style="background-color:#FFF0F0;color:#C62828;">
+          <i data-lucide="alert-circle" style="width:18px;height:18px;stroke:#C62828;"></i>
+          <div class="small fw-medium">{{ form.non_field_errors|join:" " }}</div>
         </div>
         {% endif %}
 
-        <!-- Champ : Nom du département -->
+        <!-- TYPE : Département ou Projet -->
         <div class="mb-4">
-          <label class="form-label fw-semibold small text-secondary" for="{{ form.name.id_for_label }}">
-            {{ form.name.label }} <span class="text-danger">*</span>
+          <label class="dept-form-label d-block mb-2">Type <span class="text-danger">*</span></label>
+          <div class="kind-toggle">
+            <div>
+              <input type="radio" name="kind" id="kind_dept" value="DEPT"
+                     {% if not form.instance.pk or form.instance.kind == 'DEPT' %}checked{% endif %}>
+              <label for="kind_dept" class="d-flex flex-column align-items-center">
+                <span class="kind-icon mb-1">
+                  <i data-lucide="building-2" style="width:18px;height:18px;stroke:#145C43;"></i>
+                </span>
+                <span class="fw-semibold" style="font-size:0.88rem;">Département</span>
+                <small class="text-muted" style="font-size:0.74rem;">Structure permanente</small>
+              </label>
+            </div>
+            <div>
+              <input type="radio" name="kind" id="kind_proj" value="PROJ"
+                     {% if form.instance.pk and form.instance.kind == 'PROJ' %}checked{% endif %}>
+              <label for="kind_proj" class="d-flex flex-column align-items-center">
+                <span class="kind-icon mb-1">
+                  <i data-lucide="folder-kanban" style="width:18px;height:18px;stroke:#145C43;"></i>
+                </span>
+                <span class="fw-semibold" style="font-size:0.88rem;">Projet</span>
+                <small class="text-muted" style="font-size:0.74rem;">Équipe projet</small>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nom -->
+        <div class="mb-4">
+          <label class="dept-form-label" for="{{ form.name.id_for_label }}" id="name-label">
+            Nom du département <span class="text-danger">*</span>
           </label>
-          <div class="input-group">
-            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-building"></i></span>
+          <div class="input-group dept-input-group">
+            <span class="input-group-text dept-input-icon">
+              <i data-lucide="briefcase" style="width:16px;height:16px;" id="name-icon"></i>
+            </span>
             {{ form.name }}
           </div>
-          {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-          <div class="form-text small text-muted">Exemples : <em>Ressources Humaines, Informatique, Finance & Comptabilité, Production...</em></div>
+          {% for e in form.name.errors %}
+          <div class="text-danger small mt-1 d-flex align-items-center gap-1">
+            <i data-lucide="alert-circle" style="width:13px;height:13px;"></i>{{ e }}
+          </div>
+          {% endfor %}
+          <div class="form-text small text-muted mt-1" id="name-hint">
+            Ex : Informatique, Ressources Humaines, Finance…
+          </div>
         </div>
 
-        <!-- Champ : Responsable du département (si présent dans le formulaire) -->
+        <!-- Responsable (label dynamique) -->
         {% if form.head %}
         <div class="mb-4">
-          <label class="form-label fw-semibold small text-secondary" for="{{ form.head.id_for_label }}">
-            {{ form.head.label }} (Manager)
+          <label class="dept-form-label d-flex align-items-center justify-content-between" for="{{ form.head.id_for_label }}">
+            <span id="head-label">Manager assigné</span>
+            <span class="badge" style="background-color:rgba(20,92,67,0.08);color:#145C43;font-size:0.72rem;font-weight:600;">Facultatif</span>
           </label>
-          <div class="input-group">
-            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-person-badge"></i></span>
+          <div class="input-group dept-input-group">
+            <span class="input-group-text dept-input-icon">
+              <i data-lucide="user-check" style="width:16px;height:16px;"></i>
+            </span>
             {{ form.head }}
           </div>
-          {% for e in form.head.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-          <div class="form-text small text-muted">Sélectionnez le collaborateur en charge de ce département.</div>
+          {% for e in form.head.errors %}
+          <div class="text-danger small mt-1 d-flex align-items-center gap-1">
+            <i data-lucide="alert-circle" style="width:13px;height:13px;"></i>{{ e }}
+          </div>
+          {% endfor %}
+          <div class="form-text small text-muted mt-1" id="head-hint">
+            Sélectionnez l'employé responsable de cette structure.
+          </div>
         </div>
         {% endif %}
 
-        <!-- Champ : Description -->
+        <!-- Description -->
         {% if form.description %}
         <div class="mb-4">
-          <label class="form-label fw-semibold small text-secondary" for="{{ form.description.id_for_label }}">
-            {{ form.description.label }}
+          <label class="dept-form-label d-flex align-items-center justify-content-between" for="{{ form.description.id_for_label }}">
+            <span id="desc-label">Description & missions</span>
+            <span class="badge" style="background-color:rgba(20,92,67,0.08);color:#145C43;font-size:0.72rem;font-weight:600;">Facultatif</span>
           </label>
           {{ form.description }}
-          {% for e in form.description.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-          <div class="form-text small text-muted">Décrivez brièvement les missions, objectifs et activités de ce département.</div>
+          {% for e in form.description.errors %}
+          <div class="text-danger small mt-1 d-flex align-items-center gap-1">
+            <i data-lucide="alert-circle" style="width:13px;height:13px;"></i>{{ e }}
+          </div>
+          {% endfor %}
+          <div class="form-text small text-muted mt-1" id="desc-hint">
+            Décrivez le rôle, les objectifs ou le périmètre d'intervention.
+          </div>
         </div>
         {% endif %}
 
-        <!-- Note d'aide formelle -->
-        <div class="p-3 bg-light rounded-3 border mb-4 small text-secondary d-flex gap-2">
-          <i class="bi bi-info-circle-fill text-primary fs-5 mt-n1"></i>
-          <div>
-            <strong>Conseil organisationnel :</strong> Les employés affectés à ce département seront automatiquement regroupés sous la supervision du responsable choisi pour le suivi des présences et la validation des congés.
+        <!-- Info box -->
+        <div class="p-3 rounded-3 mb-4 d-flex gap-3 align-items-start"
+             style="background-color:rgba(20,92,67,0.05);border:1px solid rgba(20,92,67,0.15);">
+          <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+               style="width:24px;height:24px;background-color:#145C43;color:#fff;">
+            <i data-lucide="info" style="width:14px;height:14px;stroke:#fff;"></i>
+          </div>
+          <div class="small" style="color:#2D4A3E;line-height:1.45;" id="info-box">
+            <strong>Département :</strong> Les collaborateurs affectés seront rattachés à cette structure. Le manager aura visibilité sur les présences et demandes de congés de son équipe.
           </div>
         </div>
 
-        <!-- Boutons d'action -->
-        <div class="d-flex justify-content-between align-items-center pt-3 border-top flex-wrap gap-2">
-          <a class="btn btn-outline-secondary px-4" href="{% url 'organization:department_list' %}">
-            <i class="bi bi-arrow-left me-1"></i>Annuler
+        <!-- Actions -->
+        <div class="d-flex justify-content-between align-items-center pt-3 border-top flex-wrap gap-2" style="border-color:#E2ECE5 !important;">
+          <a class="btn btn-sm d-inline-flex align-items-center gap-1 px-3 py-2"
+             style="border:1px solid #D1DDD6;border-radius:8px;color:#4A6558;background:#fff;font-weight:500;text-decoration:none;"
+             href="{% if form.instance.pk %}{% url 'organization:department_detail' form.instance.pk %}{% else %}{% url 'organization:department_list' %}{% endif %}">
+            <i data-lucide="arrow-left" style="width:15px;height:15px;"></i>Annuler
           </a>
-          <button type="submit" class="btn btn-primary px-4 shadow-sm">
-            <i class="bi bi-check-lg me-1"></i>{% if form.instance.pk %}Mettre à jour le département{% else %}Créer le département{% endif %}
+          <button type="submit" class="btn btn-sm d-inline-flex align-items-center gap-2 px-4 py-2 text-white fw-semibold shadow-sm"
+                  style="background-color:#145C43;border:1px solid #145C43;border-radius:8px;">
+            <i data-lucide="check" style="width:16px;height:16px;stroke-width:2.5;"></i>
+            <span id="submit-label">{% if form.instance.pk %}Enregistrer{% else %}Créer{% endif %}</span>
           </button>
         </div>
+
       </form>
     </div>
   </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.lucide) lucide.createIcons();
+
+  const deptRadio = document.getElementById("kind_dept");
+  const projRadio = document.getElementById("kind_proj");
+
+  function applyKind(isProject) {
+    const headLabel   = document.getElementById("head-label");
+    const headHint    = document.getElementById("head-hint");
+    const nameLabel   = document.getElementById("name-label");
+    const nameHint    = document.getElementById("name-hint");
+    const descLabel   = document.getElementById("desc-label");
+    const infoBox     = document.getElementById("info-box");
+    const headerTitle = document.getElementById("form-header-title");
+    const headerLucide = document.getElementById("form-header-lucide");
+
+    if (isProject) {
+      if (headLabel)   headLabel.textContent = "Responsable / Team Lead";
+      if (headHint)    headHint.textContent  = "Sélectionnez le responsable ou team lead de ce projet.";
+      if (nameLabel)   nameLabel.childNodes[0].textContent = "Nom du projet ";
+      if (nameHint)    nameHint.textContent  = "Ex : Projet Alpha, Migration ERP, Refonte Site Web…";
+      if (descLabel)   descLabel.childNodes[0].textContent = "Description & objectifs du projet";
+      if (infoBox)     infoBox.innerHTML = "<strong>Projet :</strong> Les membres affectés à ce projet collaboreront sous la supervision du responsable désigné. Idéal pour les équipes transverses à durée déterminée.";
+      if (headerLucide) { headerLucide.setAttribute("data-lucide", "folder-kanban"); lucide.createIcons(); }
+    } else {
+      if (headLabel)   headLabel.textContent = "Manager assigné";
+      if (headHint)    headHint.textContent  = "Sélectionnez l'employé qui encadre l'équipe de ce département.";
+      if (nameLabel)   nameLabel.childNodes[0].textContent = "Nom du département ";
+      if (nameHint)    nameHint.textContent  = "Ex : Informatique, Ressources Humaines, Finance…";
+      if (descLabel)   descLabel.childNodes[0].textContent = "Description & missions";
+      if (infoBox)     infoBox.innerHTML = "<strong>Département :</strong> Les collaborateurs affectés seront rattachés à cette structure. Le manager aura visibilité sur les présences et demandes de congés de son équipe.";
+      if (headerLucide) { headerLucide.setAttribute("data-lucide", "building-2"); lucide.createIcons(); }
+    }
+  }
+
+  // Initialise selon la valeur cochée au chargement
+  applyKind(projRadio && projRadio.checked);
+
+  if (deptRadio) deptRadio.addEventListener("change", () => applyKind(false));
+  if (projRadio) projRadio.addEventListener("change", () => applyKind(true));
+});
+</script>
 {% endblock %}

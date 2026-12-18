@@ -1,0 +1,560 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ candidate.full_name }} · Profil Candidat{% endblock %}
+
+{% block content %}
+{% with p=candidate.candidate_profile m=candidate.matching_result %}
+
+<style>
+  :root {
+    --fg-primary: #145C43;
+    --fg-hover:   #0E4431;
+    --fg-light:   rgba(20, 92, 67, 0.08);
+    --sage-bg:    #F4F7F5;
+    --sage-border:#DCE5DF;
+  }
+  .profile-section-card {
+    background: #fff;
+    border: 1px solid #E2E8E4;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  }
+  .section-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-primary);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #E8EEEb;
+  }
+  .skill-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background-color: #EBF4F0;
+    color: #145C43;
+    border: 1px solid #D5E8DF;
+    margin: 3px;
+  }
+  .skill-pill.missing {
+    background-color: #FFF1F1;
+    color: #B91C1C;
+    border-color: #FECACA;
+  }
+  .skill-pill.matched {
+    background-color: #ECFDF5;
+    color: #065F46;
+    border-color: #A7F3D0;
+  }
+  .score-ring-wrap {
+    width: 110px;
+    height: 110px;
+    position: relative;
+  }
+  .score-ring-wrap svg {
+    transform: rotate(-90deg);
+  }
+  .score-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1.5rem;
+    color: #11261D;
+    line-height: 1;
+  }
+  .score-center small {
+    font-size: 0.65rem;
+    color: #5A7366;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  .bar-label { font-size: 0.78rem; font-weight: 600; color: #3A5444; }
+  .bar-value { font-size: 0.78rem; font-weight: 700; color: var(--fg-primary); }
+  .strength-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #F0FAF5;
+    border-radius: 8px;
+    border: 1px solid #C9EAD9;
+    font-size: 0.84rem;
+    color: #1A3D2B;
+    margin-bottom: 7px;
+  }
+  .reco-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #FFFBEB;
+    border-radius: 8px;
+    border: 1px solid #FDE68A;
+    font-size: 0.84rem;
+    color: #78350F;
+    margin-bottom: 7px;
+  }
+  .timeline-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--fg-primary); flex-shrink: 0; margin-top: 5px;
+  }
+  .info-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.85rem; color: #3A5444; margin-bottom: 6px;
+  }
+</style>
+
+<!-- Breadcrumb retour -->
+<div class="mb-3 d-flex align-items-center gap-2">
+  <a href="{% url 'recruitment:job_detail' candidate.job_offer.pk %}"
+     class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+     style="border-radius:7px; border-color:#DCE5DF; font-size:0.82rem;">
+    <i data-lucide="arrow-left" style="width:14px;height:14px;"></i> Retour aux candidats
+  </a>
+  <span class="text-muted small">·</span>
+  <span class="text-muted small">{{ candidate.job_offer.title }}</span>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     EN-TÊTE : Nom + badges + score anneau
+     ═══════════════════════════════════════════════════════════ -->
+<div class="profile-section-card mb-3">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+    <div>
+      <!-- Nom -->
+      <h2 class="fw-bold mb-1" style="letter-spacing:-0.015em; color:#0F1E17;">
+        {% if p %}{{ p.personal_info.full_name|default:candidate.full_name }}{% else %}{{ candidate.full_name }}{% endif %}
+      </h2>
+      {% if p and p.professional_title %}
+      <div class="text-muted small mb-2" style="font-size:0.9rem;">{{ p.professional_title }}</div>
+      {% endif %}
+
+      <!-- Infos de contact -->
+      <div class="d-flex flex-wrap gap-3 mt-2">
+        {% if p and p.personal_info.email %}
+        <div class="info-row">
+          <i data-lucide="mail" style="width:14px;height:14px;stroke:#145C43;"></i>
+          <a href="mailto:{{ p.personal_info.email }}" class="text-decoration-none" style="color:#145C43;">{{ p.personal_info.email }}</a>
+        </div>
+        {% endif %}
+        {% if p and p.personal_info.phone %}
+        <div class="info-row">
+          <i data-lucide="phone" style="width:14px;height:14px;stroke:#145C43;"></i>
+          <span>{{ p.personal_info.phone }}</span>
+        </div>
+        {% endif %}
+        {% if p and p.personal_info.location %}
+        <div class="info-row">
+          <i data-lucide="map-pin" style="width:14px;height:14px;stroke:#145C43;"></i>
+          <span>{{ p.personal_info.location }}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Badges statut + offre -->
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        {% if candidate.is_recommended %}
+        <span class="badge d-inline-flex align-items-center gap-1 shadow-xs"
+              style="background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;border-radius:20px;padding:5px 12px;font-size:0.76rem;font-weight:600;"
+              title="{{ candidate.recommendation_reason|default:'Recommandé par l\'IA' }}">
+          <i data-lucide="sparkles" style="width:12px;height:12px;stroke:#059669;"></i>
+          <span>Recommandé</span>
+        </span>
+        {% endif %}
+        {% if candidate.status == 'SHORTLISTED' %}
+        <span class="badge d-inline-flex align-items-center gap-1" style="background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;border-radius:20px;padding:5px 12px;font-size:0.76rem;font-weight:600;">
+          <span style="width:6px;height:6px;border-radius:50%;background:#10B981;display:inline-block;"></span>
+          <span>Approuvé</span>
+        </span>
+        {% if candidate.employee %}
+        <a href="{% url 'organization:employee_detail' candidate.employee.pk %}"
+           class="badge bg-light text-dark border text-decoration-none fw-semibold d-inline-flex align-items-center gap-1 px-2.5 py-1"
+           style="border-radius:20px;font-size:0.74rem;" title="Voir la fiche employé complète">
+          <i data-lucide="user" style="width:12px;height:12px;"></i>
+          <span>Employé : {{ candidate.employee.matricule }}</span>
+        </a>
+        {% endif %}
+        {% elif candidate.status == 'PENDING' %}
+        <span class="badge" style="background:#FFF8E1;color:#B78103;border:1px solid #FFE082;border-radius:20px;padding:5px 12px;font-size:0.76rem;font-weight:600;">
+          En attente
+        </span>
+        {% else %}
+        <span class="badge" style="background:#FFEBEE;color:#C62828;border:1px solid #FFCDD2;border-radius:20px;padding:5px 12px;font-size:0.76rem;font-weight:600;">
+          Refusé
+        </span>
+        {% endif %}
+
+        <span class="d-inline-flex align-items-center px-3 py-1 rounded-pill"
+              style="background:#EBF4F0;color:#145C43;border:1px solid #D5E8DF;font-size:0.78rem;font-weight:600;">
+          <i data-lucide="briefcase" style="width:12px;height:12px;margin-right:5px;"></i>
+          {{ candidate.job_offer.title }}
+        </span>
+      </div>
+
+      <!-- Boutons d'action : Approuver / Refuser -->
+      <div class="d-flex align-items-center gap-2 mt-3 pt-2">
+        {% if candidate.status != 'SHORTLISTED' %}
+        <form method="post" action="{% url 'recruitment:candidate_approve' candidate.pk %}" class="d-inline m-0">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1.5 px-3 py-2"
+                  style="background-color: #10B981; border: 1px solid #059669; border-radius: 8px; font-size: 0.82rem;"
+                  title="Approuver le candidat et l'ajouter aux Employés">
+            <i data-lucide="user-plus" style="width: 14px; height: 14px;"></i>
+            <span>Approuver &amp; Ajouter aux Employés</span>
+          </button>
+        </form>
+        {% endif %}
+
+        {% if candidate.status != 'REJECTED' and not candidate.employee %}
+        <form method="post" action="{% url 'recruitment:candidate_reject' candidate.pk %}" class="d-inline m-0">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1.5 px-3 py-2"
+                  style="border-radius: 8px; font-size: 0.82rem;"
+                  onclick="return confirm('Êtes-vous sûr de vouloir refuser le candidat « {{ candidate.full_name|escapejs }} » ?');">
+            <i data-lucide="user-x" style="width: 14px; height: 14px;"></i>
+            <span>Refuser</span>
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Score + bouton télécharger CV -->
+    <div class="d-flex flex-column align-items-center gap-3">
+      {% if candidate.ai_match_score is not None %}
+      <!-- Anneau de score SVG -->
+      <div class="score-ring-wrap">
+        {% with score=candidate.ai_match_score %}
+        {% with circ=283 %}
+        <svg width="110" height="110" viewBox="0 0 110 110">
+          <circle cx="55" cy="55" r="45" fill="none" stroke="#E5EBE7" stroke-width="10"/>
+          <circle cx="55" cy="55" r="45" fill="none"
+            stroke="{% if score >= 75 %}#10b981{% elif score >= 50 %}#f59e0b{% else %}#ef4444{% endif %}"
+            stroke-width="10"
+            stroke-linecap="round"
+            stroke-dasharray="{{ circ }}"
+            stroke-dashoffset="{{ circ|add:0 }}"
+            id="score-circle"/>
+        </svg>
+        <div class="score-center">
+          <span id="score-display">{{ score }}%</span>
+          <small>Match IA</small>
+        </div>
+        {% endwith %}
+        {% endwith %}
+      </div>
+      <script>
+        (function(){
+          var score = {{ candidate.ai_match_score }};
+          var circ = 283;
+          var offset = circ - (circ * score / 100);
+          var el = document.getElementById('score-circle');
+          if(el) el.setAttribute('stroke-dashoffset', offset.toFixed(1));
+        })();
+      </script>
+      {% endif %}
+
+      {% if candidate.cv_file %}
+      <div class="d-flex align-items-center gap-2">
+        <a href="{{ candidate.cv_file.url }}" target="_blank"
+           class="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1.5"
+           style="border-radius: 8px; padding: 7px 14px; font-size: 0.82rem; border-color: #CCE0D6; color: #145C43; background: #fff;">
+          <i data-lucide="eye" style="width: 14px; height: 14px;"></i>
+          <span>Aperçu CV</span>
+        </a>
+        <a href="{{ candidate.cv_file.url }}" target="_blank" download
+           class="btn btn-sm fw-semibold d-inline-flex align-items-center gap-1.5"
+           style="background: #145C43; color: #fff; border-radius: 8px; padding: 7px 16px; font-size: 0.82rem;">
+          <i data-lucide="download" style="width: 14px; height: 14px;"></i>
+          <span>Télécharger CV</span>
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     GRILLE PRINCIPALE 2 colonnes
+     ═══════════════════════════════════════════════════════════ -->
+<div class="row g-4">
+
+  <!-- COLONNE GAUCHE -->
+  <div class="col-lg-7">
+
+    {% if p and p.summary %}
+    <!-- Résumé -->
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="user" style="width:14px;height:14px;"></i> Résumé
+      </div>
+      <p class="text-secondary mb-0" style="font-size:0.88rem;line-height:1.65;">{{ p.summary }}</p>
+    </div>
+    {% endif %}
+
+    {% if p and p.experience %}
+    <!-- Expérience -->
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="briefcase" style="width:14px;height:14px;"></i> Expérience professionnelle
+      </div>
+      {% for exp in p.experience %}
+      <div class="d-flex gap-3 mb-4">
+        <div class="timeline-dot mt-1"></div>
+        <div>
+          <div class="fw-bold" style="font-size:0.95rem;color:#0F1E17;">{{ exp.job_title|default:"Poste non précisé" }}</div>
+          <div class="text-muted small">{{ exp.company }}{% if exp.duration %} · {{ exp.duration }}{% endif %}</div>
+          {% if exp.responsibilities %}
+          <ul class="mt-2 mb-0 ps-3" style="font-size:0.83rem;color:#3A5444;">
+            {% for r in exp.responsibilities %}<li>{{ r }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if p and p.projects %}
+    <!-- Projets -->
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="folder-open" style="width:14px;height:14px;"></i> Projets
+      </div>
+      {% for proj in p.projects %}
+      <div class="mb-4 pb-3 {% if not forloop.last %}border-bottom{% endif %}" style="border-color:#E8EEEb !important;">
+        <div class="fw-bold mb-1" style="font-size:0.95rem;color:#0F1E17;">{{ proj.name }}</div>
+        {% if proj.description %}
+        <p class="text-secondary mb-2" style="font-size:0.83rem;line-height:1.55;">{{ proj.description }}</p>
+        {% endif %}
+        {% if proj.technologies %}
+        <div class="d-flex flex-wrap gap-1">
+          {% for tech in proj.technologies %}
+          <span class="skill-pill">{{ tech }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if p and p.education %}
+    <!-- Formation -->
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="graduation-cap" style="width:14px;height:14px;"></i> Formation
+      </div>
+      {% for edu in p.education %}
+      <div class="d-flex gap-3 mb-3">
+        <div class="timeline-dot mt-1" style="background:#0284c7;"></div>
+        <div>
+          <div class="fw-bold" style="font-size:0.9rem;color:#0F1E17;">{{ edu.degree|default:"Diplôme non précisé" }}</div>
+          <div class="text-muted small">{{ edu.institution }}{% if edu.graduation_year %} · {{ edu.graduation_year }}{% endif %}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+  </div><!-- /col gauche -->
+
+  <!-- COLONNE DROITE -->
+  <div class="col-lg-5">
+
+    <!-- Score matching détaillé -->
+    {% if m %}
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="bar-chart-2" style="width:14px;height:14px;"></i> Score de matching
+      </div>
+
+      <!-- Barres de score par critère -->
+      {% with bars=m %}
+      <div class="mb-3">
+        {% if bars.skills_score is not None %}
+        <div class="d-flex justify-content-between mb-1">
+          <span class="bar-label">Compétences</span>
+          <span class="bar-value">{{ bars.skills_score }}/30</span>
+        </div>
+        <div class="progress mb-3" style="height:7px;background:#E5EBE7;border-radius:4px;">
+          <div class="progress-bar" style="width:{% widthratio bars.skills_score 30 100 %}%;background:#145C43;border-radius:4px;"></div>
+        </div>
+        {% endif %}
+
+        {% if bars.projects_score is not None %}
+        <div class="d-flex justify-content-between mb-1">
+          <span class="bar-label">Projets</span>
+          <span class="bar-value">{{ bars.projects_score }}/30</span>
+        </div>
+        <div class="progress mb-3" style="height:7px;background:#E5EBE7;border-radius:4px;">
+          <div class="progress-bar" style="width:{% widthratio bars.projects_score 30 100 %}%;background:#0284c7;border-radius:4px;"></div>
+        </div>
+        {% endif %}
+
+        {% if bars.experience_score is not None %}
+        <div class="d-flex justify-content-between mb-1">
+          <span class="bar-label">Expérience</span>
+          <span class="bar-value">{{ bars.experience_score }}/15</span>
+        </div>
+        <div class="progress mb-3" style="height:7px;background:#E5EBE7;border-radius:4px;">
+          <div class="progress-bar" style="width:{% widthratio bars.experience_score 15 100 %}%;background:#f59e0b;border-radius:4px;"></div>
+        </div>
+        {% endif %}
+
+        {% if bars.education_score is not None %}
+        <div class="d-flex justify-content-between mb-1">
+          <span class="bar-label">Formation</span>
+          <span class="bar-value">{{ bars.education_score }}/15</span>
+        </div>
+        <div class="progress mb-3" style="height:7px;background:#E5EBE7;border-radius:4px;">
+          <div class="progress-bar" style="width:{% widthratio bars.education_score 15 100 %}%;background:#8b5cf6;border-radius:4px;"></div>
+        </div>
+        {% endif %}
+
+        {% if bars.certifications_score is not None %}
+        <div class="d-flex justify-content-between mb-1">
+          <span class="bar-label">Certifications</span>
+          <span class="bar-value">{{ bars.certifications_score }}/10</span>
+        </div>
+        <div class="progress mb-1" style="height:7px;background:#E5EBE7;border-radius:4px;">
+          <div class="progress-bar" style="width:{% widthratio bars.certifications_score 10 100 %}%;background:#ef4444;border-radius:4px;"></div>
+        </div>
+        {% endif %}
+      </div>
+      {% endwith %}
+
+      <!-- Compétences matchées / manquantes -->
+      {% if m.matched_skills %}
+      <div class="mb-3">
+        <div class="text-muted small fw-semibold mb-2">✅ Compétences correspondantes</div>
+        <div>{% for s in m.matched_skills %}<span class="skill-pill matched">{{ s }}</span>{% endfor %}</div>
+      </div>
+      {% endif %}
+      {% if m.missing_skills %}
+      <div>
+        <div class="text-muted small fw-semibold mb-2">❌ Compétences manquantes</div>
+        <div>{% for s in m.missing_skills %}<span class="skill-pill missing">{{ s }}</span>{% endfor %}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Analyse IA : Forces & Recommandations -->
+    {% if m.ai_analysis %}
+    {% with ai=m.ai_analysis %}
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="sparkles" style="width:14px;height:14px;"></i> Analyse IA
+      </div>
+
+      {% if ai.ai_explanation %}
+      <p class="text-secondary mb-3" style="font-size:0.85rem;line-height:1.6;border-left:3px solid #145C43;padding-left:12px;">
+        {{ ai.ai_explanation }}
+      </p>
+      {% endif %}
+
+      {% if ai.project_relevance %}
+      <div class="mb-3 p-2.5 rounded-2" style="background-color: #F8FAF9; border: 1px solid #E6ECE8; font-size: 0.83rem;">
+        <strong class="text-dark d-block mb-1">Pertinence des projets :</strong>
+        <span class="text-secondary">{{ ai.project_relevance }}</span>
+      </div>
+      {% endif %}
+
+      {% if ai.strengths %}
+      <div class="mb-3">
+        <div class="text-muted small fw-bold mb-2">Points forts</div>
+        {% for s in ai.strengths %}<div class="strength-item"><i data-lucide="check-circle" style="width:14px;height:14px;stroke:#065F46;flex-shrink:0;"></i> {{ s }}</div>{% endfor %}
+      </div>
+      {% endif %}
+
+      {% if ai.recommendations %}
+      <div>
+        <div class="text-muted small fw-bold mb-2">Axes d'amélioration</div>
+        {% for r in ai.recommendations %}<div class="reco-item"><i data-lucide="alert-circle" style="width:14px;height:14px;stroke:#92400E;flex-shrink:0;"></i> {{ r }}</div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endwith %}
+    {% endif %}
+    {% endif %}{# /m #}
+
+    <!-- Compétences brutes du profil -->
+    {% if p and p.skills %}
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="zap" style="width:14px;height:14px;"></i> Compétences déclarées
+      </div>
+      <div>{% for s in p.skills %}<span class="skill-pill">{{ s }}</span>{% endfor %}</div>
+    </div>
+    {% endif %}
+
+    <!-- Langues -->
+    {% if p and p.languages %}
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="globe" style="width:14px;height:14px;"></i> Langues
+      </div>
+      {% for lang in p.languages %}
+      <div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="border-color:#F0F4F2!important;">
+        <span class="fw-semibold small">{{ lang.name }}</span>
+        <span class="text-muted small">{{ lang.level }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Certifications -->
+    {% if p and p.certifications %}
+    <div class="profile-section-card">
+      <div class="section-label">
+        <i data-lucide="award" style="width:14px;height:14px;"></i> Certifications
+      </div>
+      {% for cert in p.certifications %}
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <i data-lucide="badge-check" style="width:14px;height:14px;stroke:#145C43;flex-shrink:0;"></i>
+        <span class="small text-dark">{{ cert }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Fallback si pas encore d'analyse IA -->
+    {% if not p %}
+    <div class="profile-section-card text-center py-4">
+      <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+           style="width:48px;height:48px;background:rgba(20,92,67,0.08);color:#145C43;">
+        <i data-lucide="cpu" style="width:24px;height:24px;"></i>
+      </div>
+      <h6 class="fw-bold">Profil IA non disponible</h6>
+      <p class="text-muted small mb-0">Ce CV n'a pas encore été analysé par l'IA.<br>
+        Vérifiez que le serveur ML est démarré sur le port 8001.</p>
+    </div>
+    {% endif %}
+
+  </div><!-- /col droite -->
+</div><!-- /row -->
+
+{% endwith %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+});
+</script>
+{% endblock %}

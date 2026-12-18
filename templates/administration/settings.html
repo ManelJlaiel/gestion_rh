@@ -1,36 +1,181 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ conf.label }}{% endblock %}
+
 {% block content %}
-<h1 class="h3 mb-3">{% if user.is_admin_role %}Paramètres — {{ conf.label }}{% else %}{{ conf.label }}{% endif %}</h1>
-{% include "administration/_settings_tabs.html" %}
-<div class="card">
-  <div class="card-header bg-white d-flex justify-content-between align-items-center">
-    <span>{{ conf.label }}</span>
-    <a class="btn btn-primary btn-sm" href="{% url 'administration:settings_add' current %}"><i class="bi bi-plus-lg me-1"></i>Ajouter</a>
+
+<style>
+  :root {
+    --fg-primary: #145C43;
+    --fg-hover: #0E4431;
+    --fg-light: rgba(20, 92, 67, 0.08);
+    --fg-subtle: rgba(20, 92, 67, 0.035);
+    --sage-bg: #F4F7F5;
+    --sage-border: #DCE5DF;
+  }
+
+  /* Table styling matching Pointage & Congés */
+  .settings-table {
+    --bs-table-bg: transparent;
+  }
+  .settings-table thead,
+  .settings-table thead tr,
+  .settings-table thead th {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--fg-primary);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 13px 18px;
+    border: none;
+  }
+  .settings-table tbody tr.settings-row {
+    background-color: var(--fg-subtle);
+    transition: background-color 0.15s ease;
+  }
+  .settings-table tbody tr.settings-row:hover {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .settings-table tbody tr td {
+    padding: 13px 18px;
+    border-bottom: 1px solid rgba(20, 92, 67, 0.08);
+    vertical-align: middle;
+    font-size: 0.88rem;
+    color: #2D4A3E;
+  }
+</style>
+
+<!-- En-tête de page -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 mb-1 fw-bold" style="color: var(--fg-primary); letter-spacing: -0.01em;">
+      {% if user.is_admin_role %}Paramètres — {{ conf.label }}{% else %}{{ conf.label }}{% endif %}
+    </h1>
+    <div class="text-muted small">Configuration du système et référentiel RH</div>
   </div>
+  <div>
+    <a class="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm text-white"
+       href="{% url 'administration:settings_add' current %}"
+       style="background-color: var(--fg-primary); border: 1px solid var(--fg-primary); border-radius: 8px; padding: 7px 16px; font-weight: 500;">
+      <i data-lucide="plus" style="width: 16px; height: 16px; stroke: #fff;"></i>
+      <span>Ajouter un enregistrement</span>
+    </a>
+  </div>
+</div>
+
+<!-- Onglets des paramètres -->
+{% include "administration/_settings_tabs.html" %}
+
+<!-- Tableau principal des paramètres -->
+<div class="card shadow-sm border mb-4" style="border-color: #E2E8E4 !important; border-radius: 10px; overflow: hidden;">
+  <div class="card-header py-3 px-3 px-md-4" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: var(--fg-primary); font-size: 1.12rem;">
+          {% if current == 'types-conges' %}
+            <i data-lucide="calendar" style="width: 19px; height: 19px; stroke: var(--fg-primary);"></i>
+          {% elif current == 'jours-feries' %}
+            <i data-lucide="calendar-days" style="width: 19px; height: 19px; stroke: var(--fg-primary);"></i>
+          {% elif current == 'departements' %}
+            <i data-lucide="building-2" style="width: 19px; height: 19px; stroke: var(--fg-primary);"></i>
+          {% elif current == 'taux-paie' %}
+            <i data-lucide="percent" style="width: 19px; height: 19px; stroke: var(--fg-primary);"></i>
+          {% elif current == 'salaires-roles' %}
+            <i data-lucide="banknote" style="width: 19px; height: 19px; stroke: var(--fg-primary);"></i>
+          {% else %}
+            <i data-lucide="sliders" style="width: 19px; height: 19px; stroke: var(--fg-primary);"></i>
+          {% endif %}
+          <span>{{ conf.label }}</span>
+        </h5>
+        <span class="badge bg-white text-secondary border px-2.5 py-1 fw-semibold small shadow-sm"
+              style="border-radius: 6px; border-color: #DDE5E0 !important;">
+          {{ rows|length }} enregistrement{{ rows|length|pluralize }}
+        </span>
+      </div>
+
+      <a class="btn btn-sm d-flex align-items-center gap-1.5 shadow-xs"
+         href="{% url 'administration:settings_add' current %}"
+         style="background-color: #ffffff; border: 1px solid #DCE5DF; color: var(--fg-primary); border-radius: 8px; padding: 6px 14px; font-weight: 600; font-size: 0.82rem;">
+        <i data-lucide="plus-circle" style="width: 15px; height: 15px; stroke: var(--fg-primary);"></i>
+        <span>Nouveau</span>
+      </a>
+    </div>
+  </div>
+
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead class="table-light"><tr>
-        {% for attr, label in conf.columns %}<th>{{ label }}</th>{% endfor %}<th class="text-end">Actions</th>
-      </tr></thead>
+    <table class="table settings-table align-middle mb-0">
+      <thead>
+        <tr>
+          {% for attr, label in conf.columns %}
+          <th>{{ label }}</th>
+          {% endfor %}
+          <th class="text-end" style="width: 110px;">Actions</th>
+        </tr>
+      </thead>
       <tbody>
         {% for obj, values in rows %}
-        <tr>
+        <tr class="settings-row">
           {% for v in values %}
-          <td>{% if v is True %}<span class="badge text-bg-success">Oui</span>{% elif v is False %}<span class="badge text-bg-light">Non</span>{% elif v is None %}<span class="text-muted">—</span>{% else %}{{ v|truncatechars:60 }}{% endif %}</td>
+          <td>
+            {% if v is True %}
+              <span class="badge" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 6px; padding: 4px 9px; font-size: 0.76rem; font-weight: 600;">
+                <i data-lucide="check" style="width: 12px; height: 12px; stroke: #1B5E20; vertical-align: -1px;" class="me-1"></i>Oui
+              </span>
+            {% elif v is False %}
+              <span class="badge" style="background-color: #F3F4F6; color: #4B5563; border: 1px solid #E5E7EB; border-radius: 6px; padding: 4px 9px; font-size: 0.76rem; font-weight: 500;">
+                Non
+              </span>
+            {% elif v is None %}
+              <span class="text-muted">—</span>
+            {% else %}
+              <span class="fw-medium text-dark">{{ v|truncatechars:65 }}</span>
+            {% endif %}
+          </td>
           {% endfor %}
           <td class="text-end text-nowrap">
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'administration:settings_edit' current obj.pk %}" aria-label="Modifier"><i class="bi bi-pencil"></i></a>
-            <form method="post" action="{% url 'administration:settings_delete' current obj.pk %}" class="d-inline" onsubmit="return confirm('Supprimer « {{ obj|escapejs }} » ?');">{% csrf_token %}
-              <button class="btn btn-sm btn-outline-danger" aria-label="Supprimer"><i class="bi bi-trash"></i></button>
-            </form>
+            <div class="d-inline-flex align-items-center gap-1.5">
+              <a class="btn btn-sm d-inline-flex align-items-center justify-content-center shadow-xs"
+                 href="{% url 'administration:settings_edit' current obj.pk %}"
+                 style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #DCE5DF; background-color: #ffffff; color: var(--fg-primary);"
+                 title="Modifier">
+                <i data-lucide="pencil" style="width: 14px; height: 14px; stroke: var(--fg-primary);"></i>
+              </a>
+              <form method="post" action="{% url 'administration:settings_delete' current obj.pk %}" class="d-inline"
+                    onsubmit="return confirm('Confirmez-vous la suppression de « {{ obj|escapejs }} » ?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm d-inline-flex align-items-center justify-content-center shadow-xs"
+                        style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #FECACA; background-color: #FFF5F5; color: #DC2626;"
+                        title="Supprimer">
+                  <i data-lucide="trash-2" style="width: 14px; height: 14px; stroke: #DC2626;"></i>
+                </button>
+              </form>
+            </div>
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="{{ conf.columns|length|add:1 }}" class="text-center text-muted py-4">Aucun élément pour le moment.</td></tr>
+        <tr>
+          <td colspan="{{ conf.columns|length|add:1 }}" class="text-center py-5">
+            <div class="d-flex flex-column align-items-center justify-content-center">
+              <div class="rounded-circle d-flex align-items-center justify-content-center mb-2"
+                   style="width: 48px; height: 48px; background-color: #F4F7F5; border: 1px solid #DCE5DF;">
+                <i data-lucide="inbox" style="width: 22px; height: 22px; stroke: #709382;"></i>
+              </div>
+              <span class="fw-semibold text-secondary">Aucun élément configuré pour le moment</span>
+              <span class="text-muted small mt-1">Cliquez sur « Ajouter un enregistrement » pour commencer.</span>
+            </div>
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+});
+</script>
+
 {% endblock %}

@@ -2,193 +2,424 @@
 {% block title %}Pointage & Congés{% endblock %}
 {% block content %}
 
+<style>
+  .attendance-filter-control {
+    height: 36px;
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6;
+    background-color: #ffffff;
+    font-size: 0.82rem;
+    color: #2D4A3E;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .attendance-filter-control:hover {
+    border-color: #145C43;
+  }
+  .attendance-filter-control:focus,
+  .attendance-input-wrapper:focus-within .attendance-filter-control {
+    border-color: #145C43 !important;
+    box-shadow: 0 0 0 2.5px rgba(20, 92, 67, 0.14) !important;
+    outline: none !important;
+  }
+  .attendance-table {
+    --bs-table-bg: transparent;
+  }
+  .attendance-table thead,
+  .attendance-table thead tr,
+  .attendance-table thead th {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .attendance-table tbody tr.attendance-row {
+    background-color: rgba(20, 92, 67, 0.035);
+    transition: background-color 0.15s ease;
+  }
+  .attendance-table tbody tr.attendance-row:hover {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .attendance-table tbody tr td {
+    border-bottom: 1px solid rgba(20, 92, 67, 0.08);
+  }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
   <div>
-    <h1 class="h3 mb-1">Pointage & Congés</h1>
-    <div class="text-muted small">Suivi des présences, absences et congés — {{ selected_date|date:"l d F Y" }}</div>
+    <h1 class="h3 mb-1">Présence du Personnel</h1>
+    <div class="text-muted small">{{ selected_date|date:"l d F Y" }}</div>
   </div>
   <div class="d-flex gap-2">
-    {% if user.is_admin_role or user.role == "RH" %}
-    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addLeaveModal">
-      <i class="bi bi-plus-lg me-1"></i>Poser un congé
+    {% if can_manage_attendance %}
+    <button class="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm text-white" data-bs-toggle="modal" data-bs-target="#addLeaveModal"
+      style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+      <i data-lucide="plus-circle" style="width:16px;height:16px;stroke:#fff;"></i>Ajouter congé
     </button>
     {% endif %}
   </div>
 </div>
 
-<!-- Filtres & navigation par date -->
-<div class="card border-0 shadow-sm mb-4">
-  <div class="card-body py-2 px-3">
-    <form method="get">
-      <div class="d-flex align-items-center gap-2 flex-nowrap overflow-auto">
-        <!-- Date -->
-        <div class="d-flex align-items-center gap-2 flex-shrink-0">
-          <label class="form-label mb-0 small text-secondary fw-semibold text-nowrap">Date :</label>
-          <input type="date" name="date" class="form-control form-control-sm" style="width:145px"
-                 value="{{ selected_date|date:'Y-m-d' }}" onchange="this.form.submit()">
+<!-- Statistiques du jour — Style horizontal épuré White Sage (border-radius: 8px & padding généreux) -->
+<div class="row row-cols-2 row-cols-sm-3 row-cols-lg-5 g-3 mb-4">
+  <!-- Présents -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);">
+          <i data-lucide="check" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
         </div>
-        {% if not is_today %}
-        <a href="{% url 'attendance:dashboard' %}" class="btn btn-sm btn-outline-secondary flex-shrink-0">Aujourd'hui</a>
-        {% endif %}
-        <!-- Rôle -->
-        <select name="role" class="form-select form-select-sm flex-shrink-0" style="width:155px" onchange="this.form.submit()">
-          <option value="">— Rôle —</option>
-          {% for val, label in roles %}
-          {% if val != 'ADMIN' and val != 'RH' %}
-          <option value="{{ val }}" {% if selected_role == val %}selected{% endif %}>{{ label }}</option>
-          {% endif %}
-          {% endfor %}
-        </select>
-        <!-- Département -->
-        <select name="department" class="form-select form-select-sm flex-shrink-0" style="width:185px" onchange="this.form.submit()">
-          <option value="">— Département —</option>
-          {% for d in departments %}
-          <option value="{{ d.id }}" {% if selected_dept == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
-          {% endfor %}
-        </select>
-        <!-- Recherche -->
-        <div class="input-group input-group-sm flex-shrink-0" style="width:185px">
-          <input type="text" name="q" class="form-control" placeholder="Rechercher…" value="{{ q }}">
-          <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-present-count" class="fs-4 fw-bold text-dark lh-1">{{ present_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Présents</span>
         </div>
       </div>
-    </form>
+    </div>
+  </div>
+
+  <!-- En retard -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);">
+          <i data-lucide="clock" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-late-count" class="fs-4 fw-bold text-dark lh-1">{{ late_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">En retard</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Absents -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #ef4444, #dc2626); box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);">
+          <i data-lucide="x" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-absent-count" class="fs-4 fw-bold text-dark lh-1">{{ absent_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Absents</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- En congé -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #2563eb); box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);">
+          <i data-lucide="plane" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-leave-count" class="fs-4 fw-bold text-dark lh-1">{{ on_leave_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">En congé</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #174D3B, #0d3125); box-shadow: 0 2px 6px rgba(23, 77, 59, 0.3);">
+          <i data-lucide="users" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-total-count" class="fs-4 fw-bold text-dark lh-1">{{ total_employees }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Total</span>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
-<!-- Résumé rapide du jour -->
-<div class="d-flex gap-3 mb-4 flex-wrap">
-  <div class="d-flex align-items-center gap-2 px-3 py-2 rounded bg-success bg-opacity-10 border border-success border-opacity-25">
-    <i class="bi bi-check-circle-fill text-success"></i>
-    <span class="fw-semibold text-success">{{ present_count }}</span>
-    <span class="text-secondary small">Présents</span>
-  </div>
-  <div class="d-flex align-items-center gap-2 px-3 py-2 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25">
-    <i class="bi bi-clock-history text-warning"></i>
-    <span class="fw-semibold text-warning">{{ late_count }}</span>
-    <span class="text-secondary small">En retard</span>
-  </div>
-  <div class="d-flex align-items-center gap-2 px-3 py-2 rounded bg-danger bg-opacity-10 border border-danger border-opacity-25">
-    <i class="bi bi-x-circle-fill text-danger"></i>
-    <span class="fw-semibold text-danger">{{ absent_count }}</span>
-    <span class="text-secondary small">Absents</span>
-  </div>
-  <div class="d-flex align-items-center gap-2 px-3 py-2 rounded bg-primary bg-opacity-10 border border-primary border-opacity-25">
-    <i class="bi bi-airplane-fill text-primary"></i>
-    <span class="fw-semibold text-primary">{{ on_leave_count }}</span>
-    <span class="text-secondary small">En congé</span>
-  </div>
-  <div class="d-flex align-items-center gap-2 px-3 py-2 rounded bg-light border">
-    <i class="bi bi-people text-secondary"></i>
-    <span class="fw-semibold">{{ total_employees }}</span>
-    <span class="text-secondary small">Total</span>
-  </div>
-</div>
-
-<!-- Pointage rapide de l'utilisateur connecté — uniquement pour le RH -->
-{% if user.role == "RH" and my_employee and is_today %}
-<div class="card border-0 shadow-sm mb-4">
-  <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+<!-- Pointage rapide de l'utilisateur connecté — uniquement pour le RH (l'Admin ne pointe pas) -->
+{% if my_employee and is_today and user.role == "RH" %}
+<div class="card shadow-sm mb-4" style="background-color: rgba(20, 92, 67, 0.075); border: 1px solid rgba(20, 92, 67, 0.16); border-radius: 10px;">
+  <div class="card-body py-3 px-3.5 d-flex justify-content-between align-items-center flex-wrap gap-3">
     <div class="d-flex align-items-center gap-3">
-      <div class="rounded-circle bg-primary bg-opacity-10 p-2">
-        <i class="bi bi-person-badge fs-5 text-primary"></i>
+      <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+           style="width: 42px; height: 42px; background: linear-gradient(135deg, #145C43, #0d3d2c); box-shadow: 0 2px 6px rgba(20, 92, 67, 0.25);">
+        <i data-lucide="user-check" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
       </div>
       <div>
-        <div class="fw-semibold">Mon pointage — {{ my_employee.full_name }}</div>
-        <div class="small text-muted">
+        <div class="fw-bold" style="color: #145C43; font-size: 1rem;">Mon pointage — {{ my_employee.full_name }}</div>
+        <div class="small mt-0.5">
           {% if my_today_attendance %}
-            {% if my_today_attendance.status == "PRESENT" %}
-              <span class="badge text-bg-success">Présent{% if my_today_attendance.check_in_time %} · {{ my_today_attendance.check_in_time|time:"H:i" }}{% endif %}</span>
-            {% elif my_today_attendance.status == "LATE" %}
-              <span class="badge text-bg-warning text-dark">En retard{% if my_today_attendance.check_in_time %} · {{ my_today_attendance.check_in_time|time:"H:i" }}{% endif %}</span>
-            {% else %}
-              <span class="badge text-bg-danger">Absent</span>
-            {% endif %}
+          {% if my_today_attendance.status == "PRESENT" %}
+          <span class="badge" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 600;">Présent{% if my_today_attendance.check_in_time %} · {{ my_today_attendance.check_in_time|time:"H:i" }}{% endif %}</span>
+          {% elif my_today_attendance.status == "LATE" %}
+          <span class="badge" style="background-color: #FFF8E1; color: #B78103; border: 1px solid #FFE082; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 600;">En retard{% if my_today_attendance.check_in_time %} · {{ my_today_attendance.check_in_time|time:"H:i" }}{% endif %}</span>
           {% else %}
-            <span class="text-muted">Pas encore pointé aujourd'hui</span>
+          <span class="badge" style="background-color: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 600;">Absent</span>
+          {% endif %}
+          {% if my_today_attendance.check_out_time %}
+          <span class="badge ms-1" style="background-color: #F3F4F6; color: #374151; border: 1px solid #E5E7EB; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 500;">Sortie · {{ my_today_attendance.check_out_time|time:"H:i" }}</span>
+          {% endif %}
+          {% elif is_past_5pm %}
+          <span class="text-danger fw-semibold">Vous êtes absent(e) aujourd'hui (non pointé avant 17h)</span>
+          {% else %}
+          <span class="text-secondary" style="color: #4A6357 !important;">Pas encore pointé aujourd'hui</span>
           {% endif %}
         </div>
       </div>
     </div>
-    <form method="post" action="{% url 'attendance:mark' %}" class="d-flex gap-2">
-      {% csrf_token %}
-      <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
-      <input type="hidden" name="employee_id" value="{{ my_employee.id }}">
-      {% if my_today_attendance %}
-        <span class="text-muted small fst-italic my-auto">Déjà pointé</span>
-      {% else %}
-        <button type="submit" name="status" value="PRESENT" class="btn btn-primary btn-sm">
-          <i class="bi bi-box-arrow-in-right me-1"></i>Pointer
+    <div class="d-flex gap-2 align-items-center">
+      {% if not my_today_attendance %}
+      {% if not is_past_5pm %}
+      <form method="post" action="{% url 'attendance:mark' %}">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+        <input type="hidden" name="employee_id" value="{{ my_employee.id }}">
+        <input type="hidden" name="status" value="{{ clock_in_status }}">
+        <button type="submit" class="btn btn-sm shadow-sm d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold" style="background-color: #145C43; color: #ffffff; border: none; border-radius: 8px;">
+          <i data-lucide="log-in" style="width:15px;height:15px;stroke:#ffffff;"></i>Pointer (Arrivée)
         </button>
+      </form>
       {% endif %}
-    </form>
+      {% elif not my_today_attendance.check_out_time %}
+      <form method="post" action="{% url 'attendance:mark' %}">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+        <input type="hidden" name="employee_id" value="{{ my_employee.id }}">
+        <input type="hidden" name="action" value="check_out">
+        <button type="submit" class="btn btn-sm shadow-sm d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold" style="background-color: #ffffff; color: #145C43; border: 1px solid rgba(20, 92, 67, 0.25); border-radius: 8px;">
+          <i data-lucide="log-out" style="width:15px;height:15px;stroke:#145C43;"></i>Fin de journée
+        </button>
+      </form>
+      {% else %}
+      <span class="badge bg-white text-secondary border px-3 py-2 fw-semibold" style="border-radius: 8px; border-color: rgba(20, 92, 67, 0.15) !important;">Journée terminée</span>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% endif %}
 
-<!-- Tableau principal -->
-<div class="card border-0 shadow-sm">
-  <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-    <span class="fw-semibold text-secondary small text-uppercase">
-      <i class="bi bi-list-check me-2"></i>Situation du {{ selected_date|date:"d/m/Y" }}
-    </span>
-    <span class="badge text-bg-secondary rounded-pill">{{ rows|length }} employé{{ rows|length|pluralize }}</span>
+<!-- Tableau principal avec filtres dans l'en-tête de section -->
+<div class="card shadow-sm border" style="border-color: #E2E8E4 !important; border-radius: 8px; overflow: hidden;">
+  <div class="card-header py-3 px-3" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4; border-radius: 8px 8px 0 0;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <!-- Titre de la section avec badge du nombre d'employés -->
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1.15rem;">
+          <i data-lucide="users" style="width:20px;height:20px;stroke:#145C43;"></i>
+          {% if is_manager_view and manager_department %}Équipe — {{ manager_department.name }}{% else %}Présence des Employés{% endif %}
+        </h5>
+        <span id="employee-count-badge" class="badge bg-white text-secondary border px-2.5 py-1 fw-semibold small shadow-sm" style="border-radius: 6px; border-color: #DDE5E0 !important;">
+          {{ total_employees }} employé{{ total_employees|pluralize }}
+        </span>
+      </div>
+
+      <!-- Filtres alignés à droite dans la même ligne avec espacement soigné -->
+      <form method="get" class="d-flex align-items-center flex-wrap ms-auto mb-0" style="gap: 10px;">
+        <!-- Date avec icône calendrier -->
+        <div class="attendance-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="calendar" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input type="date" name="date" class="form-control form-control-sm attendance-filter-control" style="width: 140px; padding-left: 30px;"
+            value="{{ selected_date|date:'Y-m-d' }}" onchange="this.form.submit()" title="Changer de date">
+        </div>
+
+        {% if not is_today %}
+        <a href="{% url 'attendance:dashboard' %}" class="btn btn-sm attendance-filter-control d-inline-flex align-items-center gap-1 px-2.5" title="Revenir à aujourd'hui">
+          <i data-lucide="rotate-ccw" style="width: 13px; height: 13px; stroke: #145C43;"></i>Aujourd'hui
+        </a>
+        {% endif %}
+
+        <!-- Rôle avec icône bouclier/rôle -->
+        <div class="attendance-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="shield" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="role" class="form-select form-select-sm attendance-filter-control" style="width: 135px; padding-left: 30px;" onchange="this.form.submit()">
+            <option value="">— Rôle —</option>
+            {% for val, label in roles %}
+            {% if val != 'ADMIN' %}
+            <option value="{{ val }}" {% if selected_role == val %}selected{% endif %}>{{ label }}</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Département avec icône bâtiment -->
+        {% if not is_manager_view %}
+        <div class="attendance-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="building-2" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="department" class="form-select form-select-sm attendance-filter-control" style="width: 165px; padding-left: 30px;" onchange="this.form.submit()">
+            <option value="">— Département —</option>
+            {% for d in departments %}
+            <option value="{{ d.id }}" {% if selected_dept == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+
+        <!-- Recherche dynamique temps réel avec icône loupe intégrée (pas de bouton requis) -->
+        <div class="attendance-input-wrapper position-relative d-flex align-items-center" style="width: 220px;">
+          <i data-lucide="search" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input type="text" id="attendance-search-input" name="q" class="form-control form-control-sm attendance-filter-control" placeholder="Nom, ID, CIN…" value="{{ q }}" autocomplete="off" style="padding-left: 30px;">
+        </div>
+      </form>
+    </div>
   </div>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0" style="font-size:.9rem">
-      <thead class="table-light border-bottom">
-        <tr>
-          <th>Employé</th>
-          <th style="width:105px">Rôle</th>
-          <th>Département</th>
-          <th class="text-center" style="width:140px">Congé</th>
-          <th class="text-center" style="width:120px">Arrivée</th>
-          <th class="text-center" style="width:120px">Fin de journée</th>
+  <div class="table-responsive" style="background-color: rgba(20, 92, 67, 0.035);">
+    <table class="table align-middle mb-0 attendance-table" style="font-size:.9rem">
+      <thead style="background-color: rgba(20, 92, 67, 0.075); border-bottom: 1px solid rgba(20, 92, 67, 0.12);">
+        <tr style="color: #2D4A3E; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;">
+          <th class="ps-3 py-3 text-start" style="width: 22%;">Employé</th>
+          <th class="py-3 text-start" style="width: 12%;">Rôle</th>
+          <th class="py-3 text-start" style="width: 16%;">Département</th>
+          <th class="py-3 text-center" style="width: 12%;">Check-in</th>
+          <th class="py-3 text-center" style="width: 12%;">Check-out</th>
+          <th class="py-3 text-center" style="width: 12%;">Statut</th>
+          <th class="pe-3 py-3 text-start" style="width: 14%; min-width: 140px;">Quota Annuel</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="attendance-table-body">
         {% for row in rows %}
-        <tr {% if row.on_leave %}class="table-primary table-primary-subtle"{% endif %}>
+        <tr class="attendance-row"
+            data-name="{{ row.employee.full_name|lower }}"
+            data-matricule="{{ row.employee.matricule|lower }}"
+            data-id="{{ row.employee.id }}"
+            data-cin="{{ row.employee.user.username|default:''|lower }}"
+            data-status="{{ row.status_code }}">
 
-          <!-- Employé -->
-          <td>
-            <a href="{% url 'organization:employee_detail' row.employee.pk %}" class="fw-semibold text-dark text-decoration-none d-block">
+          <!-- Employé : Nom complet uniquement -->
+          <td class="ps-3 py-3">
+            <a href="{% url 'organization:employee_detail' row.employee.pk %}"
+              class="fw-semibold text-dark text-decoration-none">
               {{ row.employee.full_name }}
             </a>
-            <span class="small text-muted">{{ row.employee.matricule }}</span>
           </td>
 
           <!-- Rôle -->
-          <td>
-            {% if row.role == 'MANAGER' %}
-              <span class="badge text-bg-warning text-dark"><i class="bi bi-person-gear me-1"></i>Manager</span>
+          <td class="text-start py-3">
+            {% if row.role == 'ADMIN' %}
+            <span class="badge" style="background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; border-radius: 6px; font-size: 0.75rem; font-weight: 500; padding: 4px 8px;">
+              <i data-lucide="shield-alert" class="me-1" style="width:13px;height:13px;stroke:#991B1B;"></i>Admin
+            </span>
+            {% elif row.role == 'RH' %}
+            <span class="badge" style="background-color: #E0F2FE; color: #075985; border: 1px solid #BAE6FD; border-radius: 6px; font-size: 0.75rem; font-weight: 500; padding: 4px 8px;">
+              <i data-lucide="user-check" class="me-1" style="width:13px;height:13px;stroke:#075985;"></i>RH
+            </span>
+            {% elif row.role == 'MANAGER' %}
+            <span class="badge" style="background-color: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; border-radius: 6px; font-size: 0.75rem; font-weight: 500; padding: 4px 8px;">
+              <i data-lucide="user-cog" class="me-1" style="width:13px;height:13px;stroke:#92400E;"></i>Manager
+            </span>
             {% elif row.role == 'EMPLOYE' %}
-              <span class="badge text-bg-secondary"><i class="bi bi-person me-1"></i>Employé</span>
+            <span class="badge" style="background-color: #F3F4F6; color: #374151; border: 1px solid #E5E7EB; border-radius: 6px; font-size: 0.75rem; font-weight: 500; padding: 4px 8px;">
+              <i data-lucide="user" class="me-1" style="width:13px;height:13px;stroke:#374151;"></i>Employé
+            </span>
             {% elif row.role %}
-              <span class="badge text-bg-light border">{{ row.role_display }}</span>
+            <span class="badge text-bg-light border" style="border-radius: 6px; font-size: 0.75rem;">{{ row.role_display }}</span>
             {% else %}
-              <span class="text-muted">—</span>
+            <span class="text-muted">—</span>
             {% endif %}
           </td>
 
           <!-- Département -->
-          <td class="text-muted small">{{ row.employee.department|default:"—" }}</td>
+          <td class="text-start text-secondary small py-3">{{ row.employee.department|default:"—" }}</td>
 
-          <!-- Congé (annuel / aujourd'hui) -->
-          <td style="min-width:160px">
+          <!-- Check-in (Arrivée) -->
+          <td class="text-center py-3">
+            {% if row.attendance and row.attendance.check_in_time %}
+            <span class="badge bg-white text-dark border px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 shadow-xs" style="font-size: 0.82rem; border-color: #D9E2DC; border-radius: 6px;">
+              <i data-lucide="clock" class="text-success" style="width:13px;height:13px"></i>{{ row.attendance.check_in_time|time:"H:i" }}
+            </span>
+            {% elif can_manage_attendance and is_today and not row.attendance and not row.on_leave %}
+            <form method="post" action="{% url 'attendance:mark' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="employee_id" value="{{ row.employee.id }}">
+              <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+              <button type="submit" class="btn btn-outline-primary btn-sm py-1 px-2.5 d-inline-flex align-items-center gap-1" style="font-size: 0.75rem; border-radius: 6px;"
+                title="Enregistrer l'arrivée">
+                <i data-lucide="log-in" style="width:12px;height:12px"></i>Pointer
+              </button>
+            </form>
+            {% else %}
+            <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Check-out (Fin de journée) -->
+          <td class="text-center py-3">
+            {% if row.attendance and row.attendance.check_out_time %}
+            <span class="badge bg-white text-secondary border px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 shadow-xs" style="font-size: 0.82rem; border-color: #D9E2DC; border-radius: 6px;">
+              <i data-lucide="log-out" class="text-muted" style="width:13px;height:13px"></i>{{ row.attendance.check_out_time|time:"H:i" }}
+            </span>
+            {% elif can_manage_attendance and is_today and row.attendance and row.attendance.check_in_time and not row.on_leave %}
+            <form method="post" action="{% url 'attendance:mark' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="check_out">
+              <input type="hidden" name="employee_id" value="{{ row.employee.id }}">
+              <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+              <button type="submit" class="btn btn-outline-secondary btn-sm py-1 px-2.5 d-inline-flex align-items-center gap-1" style="font-size: 0.75rem; border-radius: 6px;"
+                title="Enregistrer la fin de journée">
+                <i data-lucide="log-out" style="width:12px;height:12px"></i>Fin
+              </button>
+            </form>
+            {% else %}
+            <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Statut -->
+          <td class="text-center py-3">
+            {% if row.status_code == 'PRESENT' %}
+            <span class="badge d-inline-flex align-items-center justify-content-center gap-1" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600;">
+              <i data-lucide="check-circle" style="width:13px;height:13px;stroke:#1B5E20;"></i>Présent
+            </span>
+            {% elif row.status_code == 'LATE' %}
+            <span class="badge d-inline-flex align-items-center justify-content-center gap-1" style="background-color: #FFF8E1; color: #B78103; border: 1px solid #FFE082; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600;">
+              <i data-lucide="clock" style="width:13px;height:13px;stroke:#B78103;"></i>En retard
+            </span>
+            {% elif row.status_code == 'ABSENT' or row.status_code == 'AUTO_ABSENT' %}
+            <span class="badge d-inline-flex align-items-center justify-content-center gap-1" style="background-color: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600;">
+              <i data-lucide="x-circle" style="width:13px;height:13px;stroke:#C62828;"></i>Absent
+            </span>
+            {% if row.status_code == 'AUTO_ABSENT' %}
+            <div class="text-danger" style="font-size: 0.72rem; margin-top: 2px;">Non pointé (17h)</div>
+            {% endif %}
+            {% elif row.status_code == 'LEAVE' %}
+            <span class="badge d-inline-flex align-items-center justify-content-center gap-1" style="background-color: #E3F2FD; color: #1565C0; border: 1px solid #BBDEFB; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600;">
+              <i data-lucide="plane" style="width:13px;height:13px;stroke:#1565C0;"></i>En congé
+            </span>
+            {% elif row.status_code == 'PENDING' %}
+            <span class="badge d-inline-flex align-items-center justify-content-center gap-1" style="background-color: #F5F5F5; color: #616161; border: 1px solid #E0E0E0; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 600;">
+              <i data-lucide="hourglass" style="width:13px;height:13px;stroke:#616161;"></i>En attente
+            </span>
+            {% else %}
+            <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Congés & Quota Annuel -->
+          <td class="pe-3 py-3" style="min-width: 140px;">
             {% if row.on_leave %}
-              <div class="badge text-bg-primary mb-1 d-inline-block text-truncate" style="max-width:180px" title="{{ row.leave.leave_type.name }} ({{ row.leave.days_count }} j)">
-                ✈ {{ row.leave.leave_type.name }}{% if row.leave.days_count %} ({{ row.leave.days_count }} j){% endif %}
-              </div>
+            <div class="badge mb-1 d-inline-flex align-items-center gap-1 text-truncate" style="max-width: 170px; background-color: #E3F2FD; color: #1565C0; border: 1px solid #BBDEFB; font-size: 0.72rem; border-radius: 6px; padding: 2px 7px;"
+              title="{{ row.leave.leave_type.name }} ({{ row.leave.days_count }} j)">
+              <i data-lucide="plane" style="width:11px;height:11px;stroke:#1565C0;"></i>{{ row.leave.leave_type.name }}{% if row.leave.days_count %} ({{ row.leave.days_count }} j){% endif %}
+            </div>
             {% endif %}
             {% if row.annual_limit > 0 %}
-              {% widthratio row.days_taken row.annual_limit 100 as pct %}
-              <div class="progress mb-1" style="height:6px" title="{{ row.days_taken }} j pris sur {{ row.annual_limit }} j autorisés cette année (reste {{ row.remaining_days }} j)">
-                <div class="progress-bar {% if row.is_limit_reached %}bg-danger{% elif pct >= 80 %}bg-warning{% else %}bg-success{% endif %}"
-                     style="width:{% if pct > 100 %}100{% else %}{{ pct }}{% endif %}%"></div>
+            {% widthratio row.days_taken row.annual_limit 100 as pct %}
+            <div class="progress mb-1" style="height: 5px; background-color: #E2EAE5; border-radius: 10px; overflow: hidden;"
+              title="{{ row.days_taken }} j pris sur {{ row.annual_limit }} j autorisés cette année (reste {{ row.remaining_days }} j)">
+              <div class="progress-bar" role="progressbar"
+                style="width: {{ pct }}%; background-color: {% if row.is_limit_reached %}#dc2626{% else %}#145C43{% endif %}; border-radius: 10px;"
+                aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100">
               </div>
-            {% endif %}
-            <div class="small d-flex justify-content-between align-items-center">
+            </div>
+            <div class="d-flex justify-content-between align-items-center" style="font-size: 0.74rem;">
               <span>
                 <strong class="{% if row.is_limit_reached %}text-danger{% elif row.days_taken > 0 %}text-dark{% else %}text-muted{% endif %}">
                   {{ row.days_taken }} j
@@ -196,155 +427,304 @@
                 <span class="text-muted">/ {{ row.annual_limit }} j</span>
               </span>
               {% if row.is_limit_reached %}
-                <span class="badge text-bg-danger" style="font-size:.7rem">Quota atteint</span>
+              <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 0.68rem; padding: 1px 5px; border-radius: 4px;">Quota atteint</span>
               {% else %}
-                <span class="text-muted" style="font-size:.75rem">reste {{ row.remaining_days }} j</span>
+              <span class="text-muted" style="font-size: 0.72rem;">reste {{ row.remaining_days }} j</span>
               {% endif %}
             </div>
-          </td>
-
-          <!-- Arrivée -->
-          <td class="text-center">
-            {% if row.attendance %}
-              {% if row.attendance.status == "PRESENT" %}
-                <span class="badge text-bg-success">Présent</span>
-                {% if row.attendance.check_in_time %}<div class="text-muted" style="font-size:.78rem">{{ row.attendance.check_in_time|time:"H:i" }}</div>{% endif %}
-              {% elif row.attendance.status == "LATE" %}
-                <span class="badge text-bg-warning text-dark">Retard</span>
-                {% if row.attendance.check_in_time %}<div class="text-muted" style="font-size:.78rem">{{ row.attendance.check_in_time|time:"H:i" }}</div>{% endif %}
-              {% elif row.attendance.status == "ABSENT" %}
-                <span class="badge text-bg-danger">Absent</span>
-              {% endif %}
-            {% elif row.on_leave %}
-              <span class="badge text-bg-primary">Congé</span>
-            {% elif row.is_auto_absent %}
-              <span class="badge text-bg-danger">Absent</span>
-              <div class="text-danger" style="font-size:.72rem">Non pointé (17h)</div>
             {% else %}
-              <span class="text-muted">—</span>
+            <span class="text-muted small">—</span>
             {% endif %}
-          </td>
-
-          <!-- Fin de journée -->
-          <td class="text-center">
-            {% if row.attendance and row.attendance.check_out_time %}
-              <span class="badge text-bg-secondary">{{ row.attendance.check_out_time|time:"H:i" }}</span>
-            {% elif row.attendance and row.attendance.check_in_time and is_today and not row.on_leave %}
-              {% if user.is_admin_role or user.role == "RH" %}
-              <form method="post" action="{% url 'attendance:mark' %}" class="d-inline">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="check_out">
-                <input type="hidden" name="employee_id" value="{{ row.employee.id }}">
-                <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
-                <button class="btn btn-outline-secondary btn-sm" title="Enregistrer fin de journée">
-                  <i class="bi bi-box-arrow-right"></i> Fin
-                </button>
-              </form>
-              {% else %}
-              <span class="text-muted">—</span>
-              {% endif %}
-            {% else %}
-              <span class="text-muted">—</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="6" class="text-center text-muted py-5">
-            <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary opacity-50"></i>
-            Aucun employé trouvé.
           </td>
         </tr>
         {% endfor %}
+        <tr id="attendance-no-results" style="display:none">
+          <td colspan="7" class="text-center text-muted py-5">
+            <i data-lucide="search" class="d-block mx-auto mb-2 text-secondary opacity-50" style="width:36px;height:36px"></i>
+            Aucun employé correspondant trouvé pour cette recherche.
+          </td>
+        </tr>
+        {% if not rows %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-5">
+            <i data-lucide="inbox" class="d-block mx-auto mb-2 text-secondary opacity-50" style="width:36px;height:36px"></i>
+            Aucun employé trouvé.
+          </td>
+        </tr>
+        {% endif %}
       </tbody>
     </table>
   </div>
 </div>
 
-<!-- Modal Poser un Congé -->
+<!-- Modal Ajouter un Congé -->
 <div class="modal fade" id="addLeaveModal" tabindex="-1" aria-labelledby="addLeaveLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-      <form method="post" action="{% url 'attendance:add_leave' %}">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 490px;">
+    <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+      <form method="post" action="{% url 'attendance:add_leave' %}" enctype="multipart/form-data">
         {% csrf_token %}
-        <div class="modal-header border-0 pb-0">
-          <h5 class="modal-title fw-semibold" id="addLeaveLabel">
-            <i class="bi bi-calendar-plus me-2 text-primary"></i>Enregistrer un congé
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+
+        <!-- En-tête épuré -->
+        <div class="d-flex align-items-center justify-content-between px-4 pt-3 pb-2 border-bottom" style="border-color: #EEF4F0 !important;">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-2 d-flex align-items-center justify-content-center"
+                 style="width: 30px; height: 30px; background: rgba(20, 92, 67, 0.1); color: #145C43;">
+              <i data-lucide="calendar-plus" style="width: 17px; height: 17px; stroke: #145C43;"></i>
+            </div>
+            <h6 class="fw-bold mb-0" id="addLeaveLabel" style="color: #145C43; font-size: 1.02rem; letter-spacing: -0.01em;">Ajouter un congé</h6>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer" style="font-size: 0.78rem; opacity: 0.65;"></button>
         </div>
-        <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Employé <span class="text-danger">*</span></label>
-            <select name="employee_id" class="form-select" required>
-              <option value="">— Choisir l'employé —</option>
-              {% for row in rows %}
-              <option value="{{ row.employee.id }}">{{ row.employee.full_name }} ({{ row.employee.matricule }})</option>
-              {% endfor %}
-            </select>
+
+        <div class="modal-body px-4 pt-3 pb-3">
+
+          <!-- ① Employé connecté -->
+          <div class="rounded-3 px-3 py-2.5 mb-3 d-flex align-items-center gap-3"
+               style="background-color: #F5F9F6; border: 1px solid #E1EDE6;">
+            <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                 style="width: 36px; height: 36px; background: #145C43; box-shadow: 0 2px 4px rgba(20, 92, 67, 0.2);">
+              <i data-lucide="user-check" style="width: 17px; height: 17px; stroke: #fff;"></i>
+            </div>
+            <div class="flex-grow-1 overflow-hidden">
+              <div style="font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #709382;">Employé connecté</div>
+              <div class="fw-semibold text-dark text-truncate" style="font-size: 0.9rem;">
+                {{ my_employee.full_name|default:user.get_full_name|default:user.username }}
+              </div>
+            </div>
+            {% if my_employee.matricule %}
+            <span class="badge fw-semibold" style="background-color: #ffffff; color: #145C43; border: 1px solid #D0E1D7; border-radius: 6px; font-size: 0.74rem; padding: 4px 8px; white-space: nowrap;">
+              {{ my_employee.matricule }}
+            </span>
+            {% endif %}
+            <input type="hidden" name="employee_id" value="{% if my_employee %}{{ my_employee.id }}{% else %}{{ rows.0.employee.id }}{% endif %}">
           </div>
+
+          <!-- Section Détails -->
+          <div class="d-flex align-items-center gap-2 mb-2.5" style="color: #6C8E7F; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+            <span>Détails du congé</span>
+            <div style="flex: 1; height: 1px; background: #EDF3EF;"></div>
+          </div>
+
+          <!-- ② Type de congé -->
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Type de congé <span class="text-danger">*</span></label>
-            <select name="leave_type_id" class="form-select" required>
+            <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+              Type de congé <span class="text-danger">*</span>
+            </label>
+            <select name="leave_type_id" class="form-select form-select-sm" required
+                    style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; color: #2B4639; background-color: #FAFBFB; padding: 0 12px;">
               {% for lt in leave_types %}
-              <option value="{{ lt.id }}">{{ lt.name }} ({{ lt.annual_days }} j/an)</option>
+              <option value="{{ lt.id }}">{{ lt.name }} — {{ lt.annual_days }} j/an</option>
               {% endfor %}
             </select>
           </div>
-          <div class="row g-3 mb-2">
+
+          <!-- ③ Période -->
+          <div class="row g-2 mb-2">
             <div class="col-6">
-              <label class="form-label small fw-semibold">Date début <span class="text-danger">*</span></label>
-              <input type="date" name="start_date" id="leaveStartDate" class="form-control" value="{{ selected_date|date:'Y-m-d' }}" required>
+              <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+                Date début <span class="text-danger">*</span>
+              </label>
+              <input type="date" name="start_date" id="leaveStartDate" class="form-control form-control-sm"
+                     value="{{ selected_date|date:'Y-m-d' }}" required
+                     style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; background-color: #FAFBFB; padding: 0 12px;">
             </div>
             <div class="col-6">
-              <label class="form-label small fw-semibold">Date fin <span class="text-danger">*</span></label>
-              <input type="date" name="end_date" id="leaveEndDate" class="form-control" value="{{ selected_date|date:'Y-m-d' }}" required>
+              <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+                Date fin <span class="text-danger">*</span>
+              </label>
+              <input type="date" name="end_date" id="leaveEndDate" class="form-control form-control-sm"
+                     value="{{ selected_date|date:'Y-m-d' }}" required
+                     style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; background-color: #FAFBFB; padding: 0 12px;">
             </div>
           </div>
+
+          <!-- Durée calculée -->
           <div class="mb-3">
-            <span class="badge text-bg-light border text-primary" id="leaveDurationHint">
-              <i class="bi bi-calendar-range me-1"></i>Durée calculée : 1 jour
+            <span class="d-inline-flex align-items-center gap-1.5" id="leaveDurationHint"
+                  style="background-color: #EBF4F0; color: #145C43; border: 1px solid #CFE2D7; border-radius: 6px; padding: 4px 11px; font-size: 0.76rem; font-weight: 600;">
+              <i data-lucide="calendar-range" style="width:13px;height:13px;stroke:#145C43;"></i>Durée calculée : 1 jour
             </span>
           </div>
-          <div>
-            <label class="form-label small fw-semibold">Motif</label>
-            <textarea name="reason" rows="2" class="form-control" placeholder="Justification ou remarque…"></textarea>
+
+          <!-- Section Pièces & Motif -->
+          <div class="d-flex align-items-center gap-2 mb-2.5" style="color: #6C8E7F; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+            <span>Pièces & Motif</span>
+            <div style="flex: 1; height: 1px; background: #EDF3EF;"></div>
           </div>
+
+          <!-- ④ Document justificatif -->
+          <div class="mb-3">
+            <label class="form-label mb-1 d-flex align-items-center justify-content-between" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+              <span class="d-flex align-items-center gap-1.5">
+                <i data-lucide="paperclip" style="width:13px;height:13px;stroke:#145C43;"></i>Justificatif
+              </span>
+              <span class="text-muted fw-normal" style="font-size: 0.72rem;">Facultatif</span>
+            </label>
+            <input type="file" name="justificatif" class="form-control form-control-sm" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                   style="border-radius: 8px; border: 1px dashed #B8CEC1; background-color: #FAFBFB; font-size: 0.82rem; padding: 7px 10px; color: #435E51;">
+            <div class="mt-1" style="font-size: 0.69rem; color: #7E9B8D;">PDF, PNG, JPG, DOC ou DOCX</div>
+          </div>
+
+          <!-- ⑤ Motif -->
+          <div class="mb-1">
+            <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">Motif / Observation</label>
+            <textarea name="reason" rows="2" class="form-control form-control-sm"
+                      placeholder="Commentaire ou précision facultative…"
+                      style="border-radius: 8px; border: 1px solid #D2E0D8; background-color: #FAFBFB; font-size: 0.84rem; resize: none; padding: 8px 12px;"></textarea>
+          </div>
+
         </div>
-        <div class="modal-footer border-0 pt-0">
-          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
-          <button type="submit" class="btn btn-primary">
-            <i class="bi bi-check-circle me-1"></i>Enregistrer
+
+        <!-- Footer -->
+        <div class="modal-footer border-0 px-4 py-2.5 d-flex justify-content-end gap-2"
+             style="background-color: #F8FAF9; border-top: 1px solid #EEF4F0 !important;">
+          <button type="button" class="btn btn-sm px-3 py-1.5 fw-medium"
+                  data-bs-dismiss="modal"
+                  style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff; font-size: 0.83rem;">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn-sm d-inline-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold text-white"
+                  style="background-color: #145C43; border: none; border-radius: 8px; font-size: 0.83rem; box-shadow: 0 2px 5px rgba(20, 92, 67, 0.25);">
+            <i data-lucide="check" style="width:14px;height:14px;stroke:#fff;"></i>Enregistrer
           </button>
         </div>
+
       </form>
     </div>
   </div>
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script>
-  (function() {
+  (function () {
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    // Modal date calculation
     const sInput = document.getElementById('leaveStartDate');
     const eInput = document.getElementById('leaveEndDate');
     const hint = document.getElementById('leaveDurationHint');
-    if (!sInput || !eInput || !hint) return;
+    if (sInput && eInput && hint) {
+      function updateDuration() {
+        if (!sInput.value || !eInput.value) return;
+        const d1 = new Date(sInput.value);
+        const d2 = new Date(eInput.value);
+        const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+        if (diff > 0) {
+          hint.innerHTML = `<i data-lucide="calendar-range" style="width:14px;height:14px;stroke:#145C43;"></i>Durée calculée : ${diff} jour${diff > 1 ? 's' : ''}`;
+          hint.className = 'badge d-inline-flex align-items-center gap-1.5';
+          hint.style.cssText = 'background-color: rgba(20, 92, 67, 0.08); color: #145C43; border: 1px solid rgba(20, 92, 67, 0.16); border-radius: 6px; padding: 5px 10px; font-size: 0.78rem;';
+        } else {
+          hint.innerHTML = `<i data-lucide="alert-triangle" style="width:14px;height:14px"></i>Date de fin invalide`;
+          hint.className = 'badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1.5';
+          hint.style.cssText = 'border-radius: 6px; padding: 5px 10px; font-size: 0.78rem;';
+        }
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+      }
+      sInput.addEventListener('change', updateDuration);
+      eInput.addEventListener('change', updateDuration);
+      updateDuration();
+    }
 
-    function updateDuration() {
-      if (!sInput.value || !eInput.value) return;
-      const d1 = new Date(sInput.value);
-      const d2 = new Date(eInput.value);
-      const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
-      if (diff > 0) {
-        hint.innerHTML = `<i class="bi bi-calendar-range me-1"></i>Durée calculée : ${diff} jour${diff > 1 ? 's' : ''}`;
-        hint.className = 'badge text-bg-light border text-primary';
+    // Instant 0ms Real-time Search by Name, ID, or CIN + Dynamic Stats
+    const searchInput = document.getElementById("attendance-search-input");
+    if (!searchInput) return;
+
+    const rows = document.querySelectorAll("#attendance-table-body tr.attendance-row");
+    const noResultsRow = document.getElementById("attendance-no-results");
+    const statPresent = document.getElementById("stat-present-count");
+    const statLate = document.getElementById("stat-late-count");
+    const statAbsent = document.getElementById("stat-absent-count");
+    const statLeave = document.getElementById("stat-leave-count");
+    const statTotal = document.getElementById("stat-total-count");
+    const badgeTotal = document.getElementById("employee-count-badge");
+
+    const baseStats = {
+      present: statPresent ? parseInt(statPresent.textContent.trim()) || 0 : 0,
+      late: statLate ? parseInt(statLate.textContent.trim()) || 0 : 0,
+      absent: statAbsent ? parseInt(statAbsent.textContent.trim()) || 0 : 0,
+      leave: statLeave ? parseInt(statLeave.textContent.trim()) || 0 : 0,
+      total: statTotal ? parseInt(statTotal.textContent.trim()) || 0 : 0,
+    };
+
+    function filterAttendance() {
+      const q = searchInput.value.toLowerCase().trim();
+      let visible = 0;
+      let present = 0;
+      let late = 0;
+      let absent = 0;
+      let leave = 0;
+
+      rows.forEach(function (row) {
+        const name = row.getAttribute("data-name") || "";
+        const matricule = row.getAttribute("data-matricule") || "";
+        const id = row.getAttribute("data-id") || "";
+        const cin = row.getAttribute("data-cin") || "";
+        const text = (row.innerText || "").toLowerCase();
+
+        const match = !q ||
+          name.includes(q) ||
+          matricule.includes(q) ||
+          id === q ||
+          cin.includes(q) ||
+          text.includes(q);
+
+        row.style.display = match ? "" : "none";
+
+        if (match) {
+          visible++;
+          const status = row.getAttribute("data-status");
+          if (status === "PRESENT") present++;
+          else if (status === "LATE") late++;
+          else if (status === "ABSENT" || status === "AUTO_ABSENT") absent++;
+          else if (status === "LEAVE") leave++;
+        }
+      });
+
+      if (noResultsRow) {
+        noResultsRow.style.display = (visible === 0 && rows.length > 0) ? "" : "none";
+      }
+
+      if (q === "") {
+        if (statPresent) statPresent.textContent = baseStats.present;
+        if (statLate) statLate.textContent = baseStats.late;
+        if (statAbsent) statAbsent.textContent = baseStats.absent;
+        if (statLeave) statLeave.textContent = baseStats.leave;
+        if (statTotal) statTotal.textContent = baseStats.total;
+        if (badgeTotal) badgeTotal.textContent = baseStats.total + (baseStats.total > 1 ? " employés" : " employé");
       } else {
-        hint.innerHTML = `<i class="bi bi-exclamation-triangle me-1"></i>Date de fin invalide`;
-        hint.className = 'badge text-bg-danger';
+        if (statPresent) statPresent.textContent = present;
+        if (statLate) statLate.textContent = late;
+        if (statAbsent) statAbsent.textContent = absent;
+        if (statLeave) statLeave.textContent = leave;
+        if (statTotal) statTotal.textContent = visible;
+        if (badgeTotal) badgeTotal.textContent = visible + (visible > 1 ? " employés" : " employé");
       }
     }
-    sInput.addEventListener('change', updateDuration);
-    eInput.addEventListener('change', updateDuration);
-    updateDuration();
+
+    searchInput.addEventListener("input", filterAttendance);
+
+    if (searchInput.value.trim() !== "") {
+      filterAttendance();
+    }
+  })();
+
+  // Auto-open "Ajouter congé" modal if redirected from congé page
+  (function () {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("open_leave") === "1") {
+      const leaveModalEl = document.getElementById("leaveModal");
+      if (leaveModalEl) {
+        const leaveModal = new bootstrap.Modal(leaveModalEl);
+        leaveModal.show();
+        // Clean the URL param without reloading
+        history.replaceState(null, "", window.location.pathname);
+      }
+    }
   })();
 </script>
 {% endblock %}

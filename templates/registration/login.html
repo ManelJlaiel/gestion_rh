@@ -8,6 +8,17 @@
       <img src="{% static 'img/Logo1.png' %}" alt="Rhizo" height="220"
         style="max-height: 62px; max-width: 350px; object-fit: contain;">
     </div>
+    {% if user.is_authenticated %}
+      <div class="alert alert-success border-0 shadow-sm py-2.5 px-3 mb-3 d-flex align-items-center justify-content-between" style="border-radius: 10px;">
+        <div class="small">
+          <i class="bi bi-person-check-fill me-1.5 text-success"></i>
+          Connecté : <strong>{{ user.get_full_name|default:user.username }}</strong>
+        </div>
+        <a href="{% url 'home' %}" class="btn btn-sm btn-success py-1 px-2.5 fw-semibold" style="font-size: 0.78rem;">
+          Mon Tableau de bord &rarr;
+        </a>
+      </div>
+    {% endif %}
     <div class="card shadow-sm">
       <div class="card-body p-4">
         {% if form.errors %}
@@ -21,8 +32,8 @@
         {% endif %}
         <form method="post">{% csrf_token %}
           <div class="mb-3">
-            <label class="form-label" for="id_username">Identifiant / CIN</label>
-            <input class="form-control" id="id_username" name="username" placeholder="admin, rh ou numéro CIN" autofocus
+            <label class="form-label" for="id_username">Identifiant / CIN / ID (Matricule)</label>
+            <input class="form-control" id="id_username" name="username" placeholder="admin, CIN ou matricule (EMP-...)" autofocus
               required>
           </div>
           <div class="mb-3">
@@ -62,4 +73,32 @@
     </div>
   </div>
 </div>
+
+<script>
+  // Prévention des erreurs 403 CSRF lors de l'utilisation du bouton "Précédent" du navigateur (BFCache)
+  window.addEventListener("pageshow", function (event) {
+    const navEntries = window.performance && window.performance.getEntriesByType
+      ? window.performance.getEntriesByType("navigation")
+      : [];
+    const isBackForward = navEntries.length > 0 && navEntries[0].type === "back_forward";
+    if (event.persisted || isBackForward) {
+      window.location.reload();
+    }
+  });
+
+  // Synchronisation dynamique du token CSRF avec le cookie actif
+  document.addEventListener("DOMContentLoaded", function () {
+    const form = document.querySelector("form[method='post']");
+    if (!form) return;
+    form.addEventListener("submit", function () {
+      const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+      if (match && match[1]) {
+        const csrfInput = form.querySelector("input[name='csrfmiddlewaretoken']");
+        if (csrfInput) {
+          csrfInput.value = decodeURIComponent(match[1]);
+        }
+      }
+    });
+  });
+</script>
 {% endblock %}

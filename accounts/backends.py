@@ -16,10 +16,14 @@ class EmailOrUsernameModelBackend(ModelBackend):
 
         username_clean = username.strip().lower()
 
-        # 1. Recherche par nom d'utilisateur (CIN) ou e-mail exact
-        users = list(User.objects.filter(
-            Q(username__iexact=username) | Q(email__iexact=username)
-        ))
+        # 1. Recherche par nom d'utilisateur (CIN), matricule employé (ID) ou e-mail exact
+        users = list(
+            User.objects.filter(
+                Q(username__iexact=username)
+                | Q(email__iexact=username)
+                | Q(employee__matricule__iexact=username)
+            ).distinct()
+        )
 
         # 2. Alias de rôles pour la démonstration
         if not users:

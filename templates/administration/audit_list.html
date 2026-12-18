@@ -1,37 +1,356 @@
 {% extends "base.html" %}
-{% block title %}Journal d'audit{% endblock %}
+{% load static %}
+{% block title %}Journal d'Audit{% endblock %}
+
 {% block content %}
-<h1 class="h3 mb-3">Journal d'audit</h1>
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md-3"><select class="form-select" name="user">
-    <option value="">Tous les utilisateurs</option>
-    {% for u in users %}<option value="{{ u.pk }}" {% if f.user == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>{% endfor %}
-  </select></div>
-  <div class="col-md-3"><select class="form-select" name="action">
-    <option value="">Toutes les actions</option>
-    {% for value, label in actions %}<option value="{{ value }}" {% if f.action == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select></div>
-  <div class="col-6 col-md-2"><input class="form-control" type="date" name="start" value="{{ f.start }}" aria-label="Du"></div>
-  <div class="col-6 col-md-2"><input class="form-control" type="date" name="end" value="{{ f.end }}" aria-label="Au"></div>
-  <div class="col-md-2 d-grid"><button class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filtrer</button></div>
-</form>
-<div class="card">
+
+<style>
+  :root {
+    --fg-primary: #145C43;
+    --fg-hover: #0E4431;
+    --fg-light: rgba(20, 92, 67, 0.08);
+    --fg-subtle: rgba(20, 92, 67, 0.035);
+    --sage-bg: #F4F7F5;
+    --sage-border: #DCE5DF;
+  }
+
+  .audit-filter-control {
+    height: 38px;
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6;
+    background-color: #ffffff;
+    font-size: 0.82rem;
+    color: #2D4A3E;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: all 0.15s ease;
+  }
+  .audit-filter-control:hover {
+    border-color: var(--fg-primary);
+  }
+  .audit-filter-control:focus,
+  .audit-input-wrapper:focus-within .audit-filter-control {
+    border-color: var(--fg-primary) !important;
+    box-shadow: 0 0 0 2.5px rgba(20, 92, 67, 0.14) !important;
+    outline: none !important;
+  }
+
+  /* Table styling matching pointage */
+  .audit-table {
+    --bs-table-bg: transparent;
+  }
+  .audit-table thead th {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--fg-primary);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 13px 18px;
+    border: none;
+  }
+  .audit-table tbody tr.audit-row {
+    background-color: var(--fg-subtle);
+    transition: background-color 0.15s ease;
+  }
+  .audit-table tbody tr.audit-row:hover {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .audit-table tbody tr td {
+    padding: 12px 18px;
+    border-bottom: 1px solid rgba(20, 92, 67, 0.08);
+    vertical-align: middle;
+  }
+
+  /* Stat Card White Sage */
+  .stat-card-sage {
+    background-color: var(--sage-bg);
+    border: 1px solid var(--sage-border) !important;
+    border-radius: 10px !important;
+    padding: 16px 18px !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .stat-card-sage:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(20, 92, 67, 0.08) !important;
+  }
+
+  .pagination .page-link {
+    color: var(--fg-primary);
+    border-color: #DCE5DF;
+  }
+  .pagination .page-item.active .page-link {
+    background-color: var(--fg-primary);
+    border-color: var(--fg-primary);
+    color: #fff;
+  }
+</style>
+
+<!-- En-tête de page -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 mb-1 fw-bold" style="color: var(--fg-primary); letter-spacing: -0.01em;">Journal d'Audit &amp; Traçabilité</h1>
+    <div class="text-muted small">
+      Historique exhaustif des opérations, créations, modifications et suppressions du système
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <span class="badge bg-white text-secondary border px-3 py-2 fw-semibold shadow-xs d-flex align-items-center gap-1.5" style="border-radius: 8px; border-color: #DDE5E0 !important;">
+      <i data-lucide="shield-alert" style="width: 15px; height: 15px; stroke: var(--fg-primary);"></i>
+      <span>{{ page.paginator.count }} événement{{ page.paginator.count|pluralize }} enregistré{{ page.paginator.count|pluralize }}</span>
+    </span>
+  </div>
+</div>
+
+<!-- Cartes Statistiques — Style White Sage (même design que pointage) -->
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <!-- Total Événements -->
+  <div class="col">
+    <div class="stat-card-sage h-100 shadow-sm">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 42px; height: 42px; background: linear-gradient(135deg, #174D3B, #0d3125); box-shadow: 0 2px 6px rgba(23, 77, 59, 0.3);">
+          <i data-lucide="history" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex flex-column">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ page.paginator.count }}</span>
+          <span class="fw-semibold text-nowrap mt-1" style="color: #244234; font-size: 0.82rem;">Total Entrées</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtre Actif : Utilisateur -->
+  <div class="col">
+    <div class="stat-card-sage h-100 shadow-sm">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 42px; height: 42px; background: linear-gradient(135deg, #0284c7, #0369a1); box-shadow: 0 2px 6px rgba(2, 132, 199, 0.3);">
+          <i data-lucide="users" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex flex-column">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ users|length }}</span>
+          <span class="fw-semibold text-nowrap mt-1" style="color: #244234; font-size: 0.82rem;">Utilisateurs actifs</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Types d'Actions -->
+  <div class="col">
+    <div class="stat-card-sage h-100 shadow-sm">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 42px; height: 42px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);">
+          <i data-lucide="activity" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex flex-column">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ actions|length }}</span>
+          <span class="fw-semibold text-nowrap mt-1" style="color: #244234; font-size: 0.82rem;">Types d'actions</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- État de la Traçabilité -->
+  <div class="col">
+    <div class="stat-card-sage h-100 shadow-sm">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 42px; height: 42px; background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);">
+          <i data-lucide="shield-check" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex flex-column">
+          <span class="fs-4 fw-bold text-dark lh-1">100%</span>
+          <span class="fw-semibold text-nowrap mt-1" style="color: #244234; font-size: 0.82rem;">Immuable &amp; Actif</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bloc Principal : Table du Journal d'Audit (Style Pointage / Congés) -->
+<div class="card shadow-sm border mb-4" style="border-color: #E2E8E4 !important; border-radius: 12px; overflow: hidden;">
+
+  <!-- En-tête Ligne 1 : Titre et Compteur -->
+  <div class="px-3 px-md-4 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2"
+       style="background-color: rgba(20, 92, 67, 0.07); border-bottom: 1px solid #E2E8E4;">
+    
+    <div class="d-flex align-items-center gap-2.5">
+      <div class="rounded-2 d-flex align-items-center justify-content-center text-white"
+           style="width: 32px; height: 32px; background: var(--fg-primary);">
+        <i data-lucide="scroll-text" style="width: 17px; height: 17px; stroke: #fff;"></i>
+      </div>
+      <h5 class="mb-0 fw-bold" style="color: var(--fg-primary); font-size: 1.1rem; letter-spacing: -0.01em;">
+        Événements &amp; Logs Système
+      </h5>
+      <span class="badge bg-white text-secondary border px-2.5 py-1 fw-semibold small shadow-sm"
+            style="border-radius: 6px; border-color: #DDE5E0 !important;">
+        Page {{ page.number }} sur {{ page.paginator.num_pages }}
+      </span>
+    </div>
+  </div>
+
+  <!-- En-tête Ligne 2 : Formulaire de filtrage multicritères intégré -->
+  <div class="px-3 px-md-4 py-3 bg-white" style="border-bottom: 1px solid #EAEFEA;">
+    <form method="get" class="row g-2 align-items-center">
+      <!-- Filtre Utilisateur -->
+      <div class="col-md-3">
+        <div class="audit-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="user" class="position-absolute" style="width: 14px; height: 14px; stroke: #709382; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select class="form-select form-select-sm audit-filter-control" name="user" style="padding-left: 32px; border-radius: 8px;">
+            <option value="">Tous les utilisateurs</option>
+            {% for u in users %}
+            <option value="{{ u.pk }}" {% if f.user == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- Filtre Action -->
+      <div class="col-md-3">
+        <div class="audit-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="activity" class="position-absolute" style="width: 14px; height: 14px; stroke: #709382; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select class="form-select form-select-sm audit-filter-control" name="action" style="padding-left: 32px; border-radius: 8px;">
+            <option value="">Toutes les actions</option>
+            {% for value, label in actions %}
+            <option value="{{ value }}" {% if f.action == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- Date Début -->
+      <div class="col-6 col-md-2">
+        <div class="audit-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="calendar" class="position-absolute" style="width: 14px; height: 14px; stroke: #709382; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input class="form-control form-control-sm audit-filter-control" type="date" name="start" value="{{ f.start }}"
+                 placeholder="Du" style="padding-left: 32px; border-radius: 8px;">
+        </div>
+      </div>
+
+      <!-- Date Fin -->
+      <div class="col-6 col-md-2">
+        <div class="audit-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="calendar" class="position-absolute" style="width: 14px; height: 14px; stroke: #709382; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input class="form-control form-control-sm audit-filter-control" type="date" name="end" value="{{ f.end }}"
+                 placeholder="Au" style="padding-left: 32px; border-radius: 8px;">
+        </div>
+      </div>
+
+      <!-- Boutons Filtrer / Réinitialiser -->
+      <div class="col-md-2 d-flex gap-1.5">
+        <button type="submit" class="btn btn-sm text-white fw-semibold flex-grow-1 d-flex align-items-center justify-content-center gap-1 shadow-xs"
+                style="background-color: var(--fg-primary); height: 38px; border-radius: 8px;">
+          <i data-lucide="filter" style="width: 14px; height: 14px;"></i>Filtrer
+        </button>
+        {% if f.user or f.action or f.start or f.end %}
+        <a href="{% url 'administration:audit' %}" class="btn btn-sm btn-light border d-flex align-items-center justify-content-center"
+           style="height: 38px; border-radius: 8px; width: 38px; color: #6C8E7F;" title="Réinitialiser">
+          <i data-lucide="x" style="width: 14px; height: 14px;"></i>
+        </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Tableau des Logs -->
   <div class="table-responsive">
-    <table class="table table-sm table-hover mb-0">
-      <thead class="table-light"><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th>Détail</th></tr></thead>
+    <table class="table table-hover mb-0 align-middle audit-table">
+      <thead>
+        <tr>
+          <th>DATE &amp; HEURE</th>
+          <th>UTILISATEUR</th>
+          <th>ACTION</th>
+          <th>OBJET CONCERNÉ</th>
+          <th>DÉTAIL DE L'OPÉRATION</th>
+        </tr>
+      </thead>
       <tbody>
         {% for log in page %}
-        <tr>
-          <td class="text-nowrap">{{ log.timestamp|date:"d/m/Y H:i" }}</td>
-          <td>{{ log.user|default:"—" }}</td>
-          <td><span class="badge {% if log.action == 'DELETE' %}text-bg-danger{% elif log.action == 'CREATE' %}text-bg-success{% elif log.action == 'UPDATE' %}text-bg-warning{% else %}text-bg-light{% endif %}">{{ log.get_action_display }}</span></td>
-          <td>{{ log.object_type }}{% if log.object_id %} #{{ log.object_id }}{% endif %}</td>
-          <td>{{ log.description }}</td>
+        <tr class="audit-row">
+          <!-- Date & Heure -->
+          <td class="text-nowrap" style="font-family: monospace; font-size: 0.84rem; color: #2D4A3E; font-weight: 600;">
+            <i data-lucide="clock" style="width: 13px; height: 13px; stroke: #709382;" class="me-1"></i>
+            {{ log.timestamp|date:"d/m/Y H:i" }}
+          </td>
+
+          <!-- Utilisateur -->
+          <td>
+            {% if log.user %}
+              <div class="d-flex align-items-center gap-2">
+                <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
+                     style="width: 28px; height: 28px; background: linear-gradient(135deg, #145C43, #1f7e5e); font-size: 0.72rem;">
+                  {{ log.user.username|first|upper }}
+                </div>
+                <span class="fw-semibold" style="color: #145C43; font-size: 0.88rem;">{{ log.user.username }}</span>
+              </div>
+            {% else %}
+              <span class="text-muted small fst-italic">— Système / Anonyme —</span>
+            {% endif %}
+          </td>
+
+          <!-- Action Badge -->
+          <td>
+            {% if log.action == 'CREATE' %}
+              <span class="badge d-inline-flex align-items-center gap-1"
+                    style="background-color: rgba(20, 92, 67, 0.12); color: #145C43; border: 1px solid rgba(20, 92, 67, 0.22); border-radius: 6px; padding: 4px 8px; font-weight: 700; font-size: 0.75rem;">
+                <i data-lucide="plus-circle" style="width: 12px; height: 12px; stroke: #145C43;"></i>Création
+              </span>
+            {% elif log.action == 'UPDATE' %}
+              <span class="badge d-inline-flex align-items-center gap-1"
+                    style="background-color: rgba(245, 158, 11, 0.12); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.22); border-radius: 6px; padding: 4px 8px; font-weight: 700; font-size: 0.75rem;">
+                <i data-lucide="edit-3" style="width: 12px; height: 12px; stroke: #d97706;"></i>Modification
+              </span>
+            {% elif log.action == 'DELETE' %}
+              <span class="badge d-inline-flex align-items-center gap-1"
+                    style="background-color: rgba(220, 53, 69, 0.12); color: #c0392b; border: 1px solid rgba(220, 53, 69, 0.22); border-radius: 6px; padding: 4px 8px; font-weight: 700; font-size: 0.75rem;">
+                <i data-lucide="trash-2" style="width: 12px; height: 12px; stroke: #c0392b;"></i>Suppression
+              </span>
+            {% else %}
+              <span class="badge d-inline-flex align-items-center gap-1"
+                    style="background-color: rgba(2, 132, 199, 0.12); color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.22); border-radius: 6px; padding: 4px 8px; font-weight: 700; font-size: 0.75rem;">
+                <i data-lucide="eye" style="width: 12px; height: 12px; stroke: #0284c7;"></i>{{ log.get_action_display }}
+              </span>
+            {% endif %}
+          </td>
+
+          <!-- Objet -->
+          <td>
+            <span class="badge" style="background-color: #F4F7F5; color: #2D4A3E; border: 1px solid #DCE5DF; border-radius: 6px; font-size: 0.76rem; padding: 4px 8px; font-weight: 600;">
+              {{ log.object_type }}{% if log.object_id %} #{{ log.object_id }}{% endif %}
+            </span>
+          </td>
+
+          <!-- Description -->
+          <td style="font-size: 0.86rem; color: #2D4A3E;">
+            {{ log.description }}
+          </td>
         </tr>
-        {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucune entrée.</td></tr>{% endfor %}
+        {% empty %}
+        <tr>
+          <td colspan="5" class="text-center py-5" style="color: #6C8E7F;">
+            <i data-lucide="folder-search" style="width: 32px; height: 32px; stroke: #6C8E7F; margin-bottom: 8px;" class="d-block mx-auto"></i>
+            <div class="fw-semibold">Aucune entrée trouvée dans le journal d'audit.</div>
+            <div class="small text-muted mt-1">Ajustez vos filtres ou sélectionnez une autre période.</div>
+          </td>
+        </tr>
+        {% endfor %}
       </tbody>
     </table>
   </div>
+
+  <!-- Pagination intégrée au bas de la carte -->
+  {% if page.paginator.num_pages > 1 %}
+  <div class="px-3 py-3 d-flex justify-content-center" style="background: rgba(20, 92, 67, 0.04); border-top: 1px solid #E2E8E4;">
+    {% include "administration/_pagination.html" %}
+  </div>
+  {% endif %}
 </div>
-{% include "administration/_pagination.html" %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+});
+</script>
+
 {% endblock %}

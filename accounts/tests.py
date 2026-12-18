@@ -49,6 +49,12 @@ class LoginTests(TestCase):
         cache.clear()
         self.user = User.objects.create_user("eya", password="Bon-Mot-De-Passe-1", role=User.Role.EMPLOYE)
 
+    def test_root_url_loads_login_page(self):
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Connexion")
+        self.assertContains(resp, "id_username")
+
     def test_connexion_reussie_journalisee(self):
         resp = self.client.post(reverse("login"), {"username": "eya", "password": "Bon-Mot-De-Passe-1"})
         self.assertEqual(resp.status_code, 302)

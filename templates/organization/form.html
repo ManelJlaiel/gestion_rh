@@ -1,31 +1,91 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ title }}{% endblock %}
+
 {% block content %}
-<div class="container-fluid px-0" style="max-width: 780px;">
-  <div class="d-flex align-items-center gap-3 mb-4">
-    <div class="rounded-3 bg-primary bg-opacity-10 p-3 text-primary">
-      <i class="bi bi-pencil-square fs-3"></i>
+
+<style>
+  :root {
+    --fg-primary: #145C43;
+    --fg-hover: #0E4431;
+    --fg-light: rgba(20, 92, 67, 0.08);
+    --sage-bg: #F4F7F5;
+    --sage-border: #DCE5DF;
+  }
+
+  .form-control:focus,
+  .form-select:focus {
+    border-color: var(--fg-primary) !important;
+    box-shadow: 0 0 0 2.5px rgba(20, 92, 67, 0.15) !important;
+    outline: none !important;
+  }
+
+  .form-label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #2D4A3E;
+    margin-bottom: 6px;
+  }
+</style>
+
+<div class="container-fluid px-0" style="max-width: 760px;">
+
+  <!-- En-tête de page -->
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+      <h1 class="h3 mb-1 fw-bold" style="color: var(--fg-primary); letter-spacing: -0.01em;">{{ title }}</h1>
+      <div class="text-muted small">Veuillez renseigner les informations ci-dessous.</div>
     </div>
     <div>
-      <h1 class="h3 mb-1 fw-bold text-dark">{{ title }}</h1>
-      <p class="text-muted small mb-0">Veuillez renseigner les informations ci-dessous.</p>
+      <a class="btn btn-sm d-flex align-items-center gap-1.5 shadow-xs"
+         href="{% if cancel_arg %}{% url cancel_url cancel_arg %}{% else %}{% url cancel_url %}{% endif %}"
+         style="background-color: #ffffff; border: 1px solid #DCE5DF; color: var(--fg-primary); border-radius: 8px; padding: 7px 16px; font-weight: 500;">
+        <i data-lucide="arrow-left" style="width: 15px; height: 15px; stroke: var(--fg-primary);"></i>
+        <span>Retour</span>
+      </a>
     </div>
   </div>
 
-  <div class="card border-0 shadow-sm rounded-3">
-    <div class="card-body p-4 p-md-5">
+  <!-- Carte Formulaire -->
+  <div class="card shadow-sm border mb-4" style="border-color: #E2E8E4 !important; border-radius: 10px; overflow: hidden;">
+    <div class="card-header py-3 px-3 px-md-4 d-flex align-items-center gap-2"
+         style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4;">
+      <div class="rounded-2 d-flex align-items-center justify-content-center text-white"
+           style="width: 28px; height: 28px; background-color: var(--fg-primary);">
+        <i data-lucide="edit-3" style="width: 15px; height: 15px; stroke: #fff;"></i>
+      </div>
+      <span class="fw-bold" style="color: var(--fg-primary); font-size: 1.05rem;">
+        {{ title }}
+      </span>
+    </div>
+
+    <div class="card-body p-4 p-md-4">
       <form method="post" novalidate {% if multipart %}enctype="multipart/form-data"{% endif %}>
         {% include "administration/_form_fields.html" %}
-        <div class="d-flex justify-content-between align-items-center pt-4 border-top mt-4 flex-wrap gap-2">
-          <a class="btn btn-outline-secondary px-4" href="{% if cancel_arg %}{% url cancel_url cancel_arg %}{% else %}{% url cancel_url %}{% endif %}">
-            <i class="bi bi-arrow-left me-1"></i>Annuler
+
+        <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-4 flex-wrap gap-2">
+          <a class="btn btn-sm d-inline-flex align-items-center gap-1.5 shadow-xs"
+             href="{% if cancel_arg %}{% url cancel_url cancel_arg %}{% else %}{% url cancel_url %}{% endif %}"
+             style="background-color: #ffffff; border: 1px solid #DCE5DF; color: #4B6358; border-radius: 8px; padding: 7px 18px; font-weight: 500;">
+            <i data-lucide="arrow-left" style="width: 15px; height: 15px;"></i>
+            <span>Annuler</span>
           </a>
-          <button type="submit" class="btn btn-primary px-4 shadow-sm">
-            <i class="bi bi-check-lg me-1"></i>Enregistrer
+          <button type="submit" class="btn btn-sm d-inline-flex align-items-center gap-1.5 shadow-sm text-white"
+                  style="background-color: var(--fg-primary); border: 1px solid var(--fg-primary); border-radius: 8px; padding: 7px 22px; font-weight: 600;">
+            <i data-lucide="check" style="width: 16px; height: 16px; stroke: #fff;"></i>
+            <span>Enregistrer</span>
           </button>
         </div>
       </form>
     </div>
   </div>
+
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+});
+</script>
+
 {% endblock %}

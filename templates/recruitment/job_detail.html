@@ -1,0 +1,794 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ job.title }} · Candidats &amp; Recrutement{% endblock %}
+
+{% block content %}
+
+<style>
+  :root {
+    --fg-primary: #145C43;
+    --fg-hover: #0E4431;
+    --fg-light: rgba(20, 92, 67, 0.08);
+    --fg-subtle: rgba(20, 92, 67, 0.035);
+    --sage-bg: #F4F7F5;
+    --sage-border: #DCE5DF;
+  }
+
+  /* Contrôles de filtre */
+  .recruitment-control {
+    height: 35px;
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6;
+    background-color: #ffffff;
+    font-size: 0.82rem;
+    color: #2D4A3E;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    transition: all 0.15s ease;
+  }
+  .recruitment-control:hover {
+    border-color: var(--fg-primary);
+  }
+  .recruitment-control:focus {
+    border-color: var(--fg-primary) !important;
+    box-shadow: 0 0 0 2.5px rgba(20, 92, 67, 0.12) !important;
+    outline: none !important;
+  }
+
+  /* Cartes Candidats avec ombres minimales */
+  .candidate-card-item {
+    background-color: #ffffff;
+    border: 1px solid #E2E8E4;
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .candidate-card-item:hover {
+    transform: translateY(-1px);
+    border-color: rgba(20, 92, 67, 0.35);
+    box-shadow: 0 4px 14px rgba(20, 92, 67, 0.06);
+  }
+
+  /* Boutons de filtre par statut pour candidats */
+  .candidate-status-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #4A6357;
+    transition: all 0.15s ease;
+    cursor: pointer;
+  }
+  .candidate-status-btn:hover {
+    color: var(--fg-primary);
+    background-color: rgba(20, 92, 67, 0.05);
+  }
+  .candidate-status-btn.active {
+    background-color: var(--fg-primary);
+    color: #ffffff;
+  }
+
+  /* Compteurs statistiques clés */
+  .stat-number-box {
+    padding: 16px 20px;
+    border-radius: 10px;
+    background-color: var(--sage-bg);
+    border: 1px solid var(--sage-border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  }
+  .stat-big-number {
+    font-size: 1.95rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #1a2e24;
+  }
+  .stat-label-text {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #5A7366;
+    margin-top: 6px;
+  }
+
+  /* Scroll modal sécurisé */
+  .modal-scrollable-body {
+    overflow-y: auto !important;
+    max-height: calc(85vh - 130px);
+    padding: 24px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Boutons d'action compacts (icônes) sur la table des candidats */
+  .btn-action-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  .btn-action-approve {
+    background-color: #10B981;
+    border-color: #059669;
+    color: #ffffff;
+    box-shadow: 0 1px 2px rgba(16, 185, 129, 0.2);
+  }
+  .btn-action-approve:hover {
+    background-color: #059669;
+    border-color: #047857;
+    color: #ffffff;
+    box-shadow: 0 2px 5px rgba(16, 185, 129, 0.35);
+    transform: translateY(-1px);
+  }
+
+  .btn-action-reject {
+    background-color: #FFF5F5;
+    border-color: #FECACA;
+    color: #DC2626;
+  }
+  .btn-action-reject:hover {
+    background-color: #FEE2E2;
+    border-color: #FCA5A5;
+    color: #B91C1C;
+    box-shadow: 0 2px 5px rgba(220, 38, 38, 0.15);
+    transform: translateY(-1px);
+  }
+
+  .btn-action-detail {
+    background-color: #ffffff;
+    border-color: #D1DDD6;
+    color: #355345;
+  }
+  .btn-action-detail:hover {
+    background-color: #F4F7F5;
+    border-color: #145C43;
+    color: #145C43;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    transform: translateY(-1px);
+  }
+
+  .btn-action-delete {
+    background-color: #FFF0F0;
+    border-color: #FFCDD2;
+    color: #C62828;
+  }
+  .btn-action-delete:hover {
+    background-color: #FEE2E2;
+    border-color: #EF9A9A;
+    color: #991B1B;
+    box-shadow: 0 2px 5px rgba(198, 40, 40, 0.18);
+    transform: translateY(-1px);
+  }
+</style>
+
+<!-- Bouton retour sobre -->
+<div class="mb-3">
+  <a href="{% url 'recruitment:dashboard' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5" style="border-radius: 7px; border-color: #DCE5DF; font-size: 0.82rem;">
+    <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i>
+    <span>Retour aux offres</span>
+  </a>
+</div>
+
+<!-- En-tête de l'offre (Style épuré, boîtes pastel attrayantes) -->
+<div class="card border mb-4" style="border-color: #E2E8E4 !important; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+  <div class="p-3 p-md-4 bg-white">
+    
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+      <div>
+        <h2 class="h3 fw-bold text-dark mb-2.5" style="letter-spacing: -0.015em;">
+          {{ job.title }}
+        </h2>
+        
+        <!-- BOÎTES PASTEL ATTRACTIVES : Statut, Département, Type de Contrat, Expérience -->
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <!-- Statut -->
+          {% if job.status == 'ACTIVE' %}
+          <span class="badge d-inline-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold"
+                style="background-color: #EBF8F2; color: #145C43; border: 1px solid #C3EADB; border-radius: 20px; font-size: 0.76rem;">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #10B981; display: inline-block;"></span>
+            Active
+          </span>
+          {% elif job.status == 'PAUSED' %}
+          <span class="badge d-inline-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold"
+                style="background-color: #FFF8E1; color: #B78103; border: 1px solid #FFE082; border-radius: 20px; font-size: 0.76rem;">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #F59E0B; display: inline-block;"></span>
+            En pause
+          </span>
+          {% else %}
+          <span class="badge d-inline-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold"
+                style="background-color: #F3F4F6; color: #4B5563; border: 1px solid #E5E7EB; border-radius: 20px; font-size: 0.76rem;">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #9CA3AF; display: inline-block;"></span>
+            Clôturée
+          </span>
+          {% endif %}
+
+          <!-- Pastel Sage pour Département -->
+          <span class="d-inline-flex align-items-center px-3 py-1.5 rounded-pill"
+                style="background-color: #EBF4F0; color: #145C43; border: 1px solid #D5E8DF; font-size: 0.8rem; font-weight: 600;">
+            <i data-lucide="building-2" class="me-1.5" style="width: 14px; height: 14px; stroke: #145C43;"></i>
+            <span>{{ job.department.name|default:"Tous départements" }}</span>
+          </span>
+
+          <!-- Pastel Bleu Azur pour Type de Contrat -->
+          <span class="d-inline-flex align-items-center px-3 py-1.5 rounded-pill"
+                style="background-color: #EEF4FF; color: #1D4ED8; border: 1px solid #DBE8FE; font-size: 0.8rem; font-weight: 600;">
+            <i data-lucide="file-badge" class="me-1.5" style="width: 14px; height: 14px; stroke: #1D4ED8;"></i>
+            <span>{{ job.get_contract_type_display }}</span>
+          </span>
+
+          <!-- Pastel Ambre pour Expérience -->
+          {% if job.min_experience %}
+          <span class="d-inline-flex align-items-center px-3 py-1.5 rounded-pill"
+                style="background-color: #FFF6EC; color: #C2410C; border: 1px solid #FED7AA; font-size: 0.8rem; font-weight: 600;">
+            <i data-lucide="clock" class="me-1.5" style="width: 14px; height: 14px; stroke: #C2410C;"></i>
+            <span>{{ job.min_experience }}</span>
+          </span>
+          {% endif %}
+
+          <!-- Bouton déplier détails du poste -->
+          <button class="btn btn-sm btn-link text-decoration-none p-0 ms-1" type="button" data-bs-toggle="collapse" data-bs-target="#jobDetailsCollapse" style="color: var(--fg-primary); font-size: 0.8rem; font-weight: 600;">
+            <i data-lucide="info" style="width: 14px; height: 14px; display: inline-block;"></i> Voir la fiche de poste
+          </button>
+        </div>
+      </div>
+
+      <!-- Actions de l'offre : Modifier / Supprimer / Ajouter candidat -->
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="{% url 'recruitment:job_edit' job.pk %}"
+           class="btn btn-sm btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1.5"
+           style="border-radius: 8px; height: 36px; padding: 0 14px; border-color: #D1DDD6; color: #2D4A3E;"
+           title="Modifier l'offre d'emploi ou son statut">
+          <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+          <span>Modifier</span>
+        </a>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1.5"
+                data-bs-toggle="modal" data-bs-target="#deleteJobDetailModal"
+                style="border-radius: 8px; height: 36px; padding: 0 12px; border-color: #FECACA;"
+                title="Supprimer cette offre">
+          <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+          <span class="d-none d-sm-inline">Supprimer</span>
+        </button>
+
+        <button class="btn btn-sm text-white fw-semibold d-inline-flex align-items-center gap-1.5"
+                data-bs-toggle="modal" data-bs-target="#uploadCandidateModal"
+                style="background-color: var(--fg-primary); border-radius: 8px; height: 36px; padding: 0 16px; box-shadow: 0 1px 3px rgba(20,92,67,0.2);">
+          <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
+          <span>Ajouter candidat</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3 Compteurs Statistiques clés (Identique à l'Image 2) -->
+    <div class="row row-cols-3 g-3 pt-2">
+      <!-- 1. Candidats -->
+      <div class="col">
+        <div class="stat-number-box">
+          <div class="stat-big-number" id="detail-stat-total">{{ total_candidates_count }}</div>
+          <div class="stat-label-text">Candidats</div>
+        </div>
+      </div>
+
+      <!-- 2. Analysés -->
+      <div class="col">
+        <div class="stat-number-box">
+          <div class="stat-big-number">{{ analyzed_count }}</div>
+          <div class="stat-label-text">Analysés</div>
+        </div>
+      </div>
+
+      <!-- 3. Présélectionnés -->
+      <div class="col">
+        <div class="stat-number-box">
+          <div class="stat-big-number" id="detail-stat-shortlisted">{{ shortlisted_count }}</div>
+          <div class="stat-label-text">Présélectionnés</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fiche de poste déroulable -->
+    <div class="collapse mt-3" id="jobDetailsCollapse">
+      <div class="p-3.5 rounded-2 border" style="background-color: var(--fg-subtle); border-color: #E2E8E4 !important;">
+        <h6 class="fw-bold text-dark mb-1.5" style="font-size: 0.88rem;">Description du poste</h6>
+        <p class="text-secondary small mb-3" style="white-space: pre-line; line-height: 1.5;">{{ job.description }}</p>
+
+        {% if job.skills %}
+        <h6 class="fw-bold text-dark mb-1.5" style="font-size: 0.88rem;">Compétences requises</h6>
+        <div class="d-flex flex-wrap gap-1.5 mb-3">
+          {% for sk in job.skills %}
+          <span class="d-inline-flex align-items-center px-2 py-0.5 rounded-2 fw-semibold"
+                style="background-color: #EBF4F0; color: #145C43; font-size: 0.76rem; border: 1px solid #D7E8E0;">
+            {{ sk }}
+          </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="row g-2 small text-secondary">
+          <div class="col-md-6">
+            <strong>Expérience minimale :</strong> {{ job.min_experience }}
+          </div>
+          <div class="col-md-6">
+            <strong>Niveau d'études :</strong> {{ job.education_level }}
+          </div>
+          {% if job.certifications %}
+          <div class="col-12 mt-1">
+            <strong>Certifications :</strong> {{ job.certifications }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SECTION : LISTE DES CANDIDATS (Identique à l'Image 2) -->
+<div class="card border mb-4" style="border-color: #E2E8E4 !important; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+  
+  <!-- En-tête : Titre à gauche, Recherche dynamique + Filtres statut à droite -->
+  <div class="py-3 px-3 px-md-4" style="background-color: rgba(20, 92, 67, 0.07); border-bottom: 1px solid #E2E8E4;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      
+      <!-- Titre de section -->
+      <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1.15rem;">
+        <i data-lucide="users" style="width: 20px; height: 20px; stroke: #145C43;"></i>
+        <span>Liste des candidats</span>
+      </h5>
+
+      <!-- Recherche & Filtres DYNAMIQUES alignés à droite -->
+      <div class="d-flex align-items-center gap-2 flex-wrap ms-md-auto">
+        <!-- Recherche instantanée dynamique (0 ms) -->
+        <div class="position-relative d-flex align-items-center" style="width: 230px;">
+          <i data-lucide="search" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input type="text" id="candidate-search-input" placeholder="Rechercher un candidat…" autocomplete="off"
+                 class="form-control form-control-sm recruitment-control" style="padding-left: 32px; height: 35px; border-radius: 8px;">
+        </div>
+
+        <!-- Filtres statut candidat (Tous, En attente, Présélectionnés, Refusés) -->
+        <div class="d-inline-flex p-1 bg-white border rounded-pill" style="border-color: #DCE5DF !important; box-shadow: 0 1px 2px rgba(0,0,0,0.02);">
+          <button type="button" class="candidate-status-btn active" data-status="">Tous</button>
+          <button type="button" class="candidate-status-btn" data-status="PENDING">En attente</button>
+          <button type="button" class="candidate-status-btn" data-status="SHORTLISTED">Présélectionnés</button>
+          <button type="button" class="candidate-status-btn" data-status="REJECTED">Refusés</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Contenu : Tableau des candidats conforme à la demande -->
+  <div class="card-body p-0" style="background-color: #ffffff;">
+    
+    {% if candidates %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" id="candidates-table" style="font-size: 0.88rem;">
+        <thead style="background-color: #F8FAF9; border-bottom: 2px solid #E2E8E4; color: #4A6357;">
+          <tr>
+            <th class="ps-3 py-3 fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.05em;">Candidat</th>
+            <th class="py-3 fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.05em; min-width: 170px;">Score IA</th>
+            <th class="py-3 fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.05em;">Statut</th>
+            <th class="py-3 fw-bold text-uppercase text-center" style="font-size: 0.72rem; letter-spacing: 0.05em;">CV</th>
+            <th class="py-3 fw-bold text-uppercase text-center" style="font-size: 0.72rem; letter-spacing: 0.05em; min-width: 160px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="candidates-table-body">
+          {% for candidate in candidates %}
+          <tr class="candidate-row candidate-item"
+              data-name="{{ candidate.full_name|lower }}"
+              data-email="{{ candidate.email|default:''|lower }}"
+              data-phone="{{ candidate.phone|default:'' }}"
+              data-status="{{ candidate.status }}"
+              style="transition: background-color 0.15s ease;">
+            
+            <!-- Nom cliquable → Page profil détaillée -->
+            <td class="ps-3 py-3">
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <a href="{% url 'recruitment:candidate_profile' candidate.pk %}"
+                     class="fw-bold text-decoration-none d-inline-block text-dark candidate-name-link"
+                     style="font-size: 0.95rem; transition: color 0.15s ease;"
+                     onmouseover="this.style.color='#145C43'" onmouseout="this.style.color=''">
+                    {{ candidate.full_name }}
+                  </a>
+                  {% if candidate.is_recommended %}
+                  <span class="badge d-inline-flex align-items-center gap-1 shadow-xs"
+                        style="background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; border-radius: 20px; font-size: 0.70rem; padding: 2px 8px; font-weight: 600;"
+                        title="{{ candidate.recommendation_reason|default:'Recommandé par l\'IA' }}">
+                    <i data-lucide="sparkles" style="width: 10px; height: 10px; stroke: #059669;"></i>
+                    <span>Recommandé</span>
+                  </span>
+                  {% endif %}
+                </div>
+                {% if candidate.candidate_profile and candidate.candidate_profile.professional_title %}
+                <div class="text-muted small text-truncate" style="max-width: 250px; font-size: 0.76rem;" title="{{ candidate.candidate_profile.professional_title }}">
+                  {{ candidate.candidate_profile.professional_title }}
+                </div>
+                {% endif %}
+              </div>
+            </td>
+
+            <!-- Score IA avec jauge -->
+            <td class="py-3">
+              {% if candidate.ai_match_score is not None %}
+              <div class="d-flex align-items-center justify-content-between mb-1" style="max-width: 155px;">
+                <span class="small fw-semibold text-secondary" style="font-size: 0.76rem;">Match IA</span>
+                <span class="fw-bold badge px-2 py-0.5 rounded-pill"
+                      style="font-size: 0.78rem;
+                      {% if candidate.ai_match_score >= 75 %}background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0;
+                      {% elif candidate.ai_match_score >= 50 %}background-color: #FFFBEB; color: #92400E; border: 1px solid #FDE68A;
+                      {% else %}background-color: #FEF2F2; color: #991B1B; border: 1px solid #FECACA;{% endif %}">
+                  {{ candidate.ai_match_score }}%
+                </span>
+              </div>
+              <div class="progress" style="height: 6px; width: 155px; background-color: #E5EBE7; border-radius: 4px;">
+                <div class="progress-bar" role="progressbar"
+                     style="width: {{ candidate.ai_match_score }}%;
+                     background-color: {% if candidate.ai_match_score >= 75 %}#10b981{% elif candidate.ai_match_score >= 50 %}#f59e0b{% else %}#ef4444{% endif %};
+                     border-radius: 4px;"
+                     aria-valuenow="{{ candidate.ai_match_score }}" aria-valuemin="0" aria-valuemax="100"></div>
+              </div>
+              {% else %}
+              <span class="badge bg-light text-muted border" style="font-size: 0.72rem;">En attente IA</span>
+              {% endif %}
+            </td>
+
+            <!-- Statut & Employé lié -->
+            <td class="py-3">
+              {% if candidate.status == 'SHORTLISTED' %}
+              <span class="badge d-inline-flex align-items-center gap-1" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+                <i data-lucide="check" style="width: 11px; height: 11px;"></i>
+                <span>Approuvé</span>
+              </span>
+              {% if candidate.employee %}
+              <div class="mt-1">
+                <a href="{% url 'organization:employee_detail' candidate.employee.pk %}" class="badge bg-light text-dark border text-decoration-none fw-normal" style="font-size: 0.7rem;" title="Voir la fiche employé">
+                  {{ candidate.employee.matricule }}
+                </a>
+              </div>
+              {% endif %}
+              {% elif candidate.status == 'PENDING' %}
+              <span class="badge" style="background-color: #FFF8E1; color: #B78103; border: 1px solid #FFE082; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+                En attente
+              </span>
+              {% else %}
+              <span class="badge" style="background-color: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+                Refusé
+              </span>
+              {% endif %}
+            </td>
+
+            <!-- Boutons CV (Aperçu + Télécharger) -->
+            <td class="py-3 text-center">
+              {% if candidate.cv_file %}
+              <div class="btn-group btn-group-sm" role="group">
+                <a href="{{ candidate.cv_file.url }}" target="_blank"
+                   class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                   style="font-size: 0.75rem; border-color: #D1DDD6; border-radius: 6px 0 0 6px;"
+                   title="Aperçu dans un nouvel onglet">
+                  <i data-lucide="eye" style="width: 12px; height: 12px;"></i>
+                  <span>Aperçu</span>
+                </a>
+                <a href="{{ candidate.cv_file.url }}" download
+                   class="btn btn-sm d-inline-flex align-items-center gap-1"
+                   style="font-size: 0.75rem; background-color: #EBF4F0; color: #145C43; border: 1px solid #CCE0D6; border-radius: 0 6px 6px 0;"
+                   title="Télécharger le CV">
+                  <i data-lucide="download" style="width: 12px; height: 12px;"></i>
+                  <span>Télécharger</span>
+                </a>
+              </div>
+              {% else %}
+              <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+
+            <!-- Actions : Approuver / Refuser / Voir le profil / Supprimer -->
+            <td class="py-3 text-center" style="white-space: nowrap;">
+              <div class="d-inline-flex align-items-center justify-content-center flex-nowrap" style="gap: 8px; white-space: nowrap;">
+                
+                {% if candidate.status != 'SHORTLISTED' %}
+                <!-- Bouton Approuver -> Ajoute aux Employés -->
+                <form method="post" action="{% url 'recruitment:candidate_approve' candidate.pk %}" class="d-inline m-0">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn-action-icon btn-action-approve"
+                          title="Approuver le candidat et l'ajouter aux Employés">
+                    <i data-lucide="user-check" style="width: 15px; height: 15px; stroke-width: 2.2;"></i>
+                  </button>
+                </form>
+                {% endif %}
+
+                {% if candidate.status != 'REJECTED' and not candidate.employee %}
+                <!-- Bouton Refuser -->
+                <form method="post" action="{% url 'recruitment:candidate_reject' candidate.pk %}" class="d-inline m-0">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn-action-icon btn-action-reject"
+                          title="Refuser ce candidat"
+                          onclick="return confirm('Êtes-vous sûr de vouloir refuser le candidat « {{ candidate.full_name|escapejs }} » ?');">
+                    <i data-lucide="user-x" style="width: 15px; height: 15px; stroke-width: 2.2;"></i>
+                  </button>
+                </form>
+                {% endif %}
+
+                <!-- Bouton Détails profil -->
+                <a href="{% url 'recruitment:candidate_profile' candidate.pk %}"
+                   class="btn-action-icon btn-action-detail"
+                   title="Consulter le profil et l'analyse IA détaillée">
+                  <i data-lucide="eye" style="width: 15px; height: 15px; stroke-width: 2;"></i>
+                </a>
+
+                <!-- Bouton Supprimer -->
+                <button type="button"
+                        class="btn-action-icon btn-action-delete delete-candidate-btn"
+                        title="Supprimer ce candidat"
+                        data-bs-toggle="modal"
+                        data-bs-target="#deleteCandidateModal"
+                        data-candidate-name="{{ candidate.full_name|default:'Candidat' }}"
+                        data-has-employee="{% if candidate.employee %}1{% else %}0{% endif %}"
+                        data-action-url="{% url 'recruitment:candidate_delete' candidate.pk %}">
+                  <i data-lucide="trash-2" style="width: 15px; height: 15px; stroke-width: 2;"></i>
+                </button>
+
+              </div>
+            </td>
+
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% else %}
+    <!-- ÉTAT VIDE (Initialisé & Prêt pour de nouveaux téléversements) -->
+    <div class="text-center py-5 bg-white rounded-3 p-4">
+      <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+           style="width: 52px; height: 52px; background-color: var(--fg-light); color: var(--fg-primary);">
+        <i data-lucide="user-search" style="width: 26px; height: 26px;"></i>
+      </div>
+      <h5 class="fw-bold text-dark mb-1">Aucun candidat pour le moment</h5>
+      <p class="text-muted small mb-3">Téléversez un premier CV de candidat pour cette offre. Le fichier sera sauvegardé localement.</p>
+      <button class="btn btn-sm text-white fw-semibold px-3 py-2 d-inline-flex align-items-center gap-1.5"
+              data-bs-toggle="modal" data-bs-target="#uploadCandidateModal"
+              style="background-color: var(--fg-primary); border-radius: 8px;">
+        <i data-lucide="upload" style="width: 15px; height: 15px;"></i>
+        <span>Téléverser un nouveau CV</span>
+      </button>
+    </div>
+    {% endif %}
+
+    <!-- Message de recherche vide -->
+    <div id="candidates-empty-filter" class="text-center py-5 bg-white rounded-3 border m-3" style="display: none; border-color: #E2E8E4;">
+      <i data-lucide="search-x" class="text-muted mb-2" style="width: 32px; height: 32px;"></i>
+      <h6 class="fw-bold text-dark mb-1">Aucun candidat trouvé</h6>
+      <p class="text-muted small mb-0">Modifiez votre recherche ou sélectionnez un autre statut.</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL TÉLÉVERSER CV (Uniquement l'upload CV, aucun autre champ) -->
+<div class="modal fade" id="uploadCandidateModal" tabindex="-1" aria-labelledby="uploadCandidateModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+    <div class="modal-content" style="border-radius: 14px; border: 1px solid #DCE5DF; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);">
+      
+      <!-- Modal Header -->
+      <div class="modal-header py-3 px-4" style="background-color: var(--fg-light); border-bottom: 1px solid #E2E8E4;">
+        <div class="d-flex align-items-center gap-2">
+          <div class="rounded-circle d-flex align-items-center justify-content-center"
+               style="width: 34px; height: 34px; background-color: var(--fg-primary); color: #fff;">
+            <i data-lucide="file-up" style="width: 17px; height: 17px; stroke: #fff;"></i>
+          </div>
+          <h5 class="modal-title fw-bold" id="uploadCandidateModalLabel" style="color: var(--fg-primary); font-size: 1.15rem;">
+            Téléverser un CV
+          </h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+
+      <!-- Formulaire avec UNIQUEMENT l'upload CV -->
+      <form method="post" action="{% url 'recruitment:candidate_upload' job.pk %}" enctype="multipart/form-data" id="uploadCvForm">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          
+          <!-- Zone de téléversement propre & moderne -->
+          <div class="p-4 rounded-3 text-center"
+               style="border: 2px dashed #B8D1C4; background-color: #F8FAF9; transition: border-color 0.15s ease;">
+            <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                 style="width: 52px; height: 52px; background-color: rgba(20, 92, 67, 0.08); color: var(--fg-primary);">
+              <i data-lucide="upload-cloud" style="width: 26px; height: 26px;"></i>
+            </div>
+            <h6 class="fw-bold text-dark mb-1">Sélectionnez le fichier CV</h6>
+            <p class="text-muted small mb-3">Formats acceptés : PDF, DOC, DOCX.<br>Le document sera stocké localement sur le serveur.</p>
+            
+            <div class="d-flex justify-content-center">
+              <div style="max-width: 360px; width: 100%;">
+                {{ upload_form.cv_file }}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-text text-muted small mt-2.5 text-center">
+            <i data-lucide="hard-drive" style="width: 12px; height: 12px; display: inline-block;"></i> Stockage local sécurisé dans <code>media/cvs/</code>
+          </div>
+
+        </div>
+
+        <div class="modal-footer py-2.5 px-4" style="background-color: var(--sage-bg); border-top: 1px solid #E2E8E4;">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+          <button type="submit" id="uploadCvSubmitBtn" class="btn text-white fw-semibold px-4 d-inline-flex align-items-center gap-1.5" style="background-color: var(--fg-primary);">
+            <i data-lucide="check" style="width: 15px; height: 15px;"></i>
+            <span id="uploadBtnText">Téléverser le CV</span>
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE CONFIRMATION DE SUPPRESSION D'UN CANDIDAT -->
+<div class="modal fade" id="deleteCandidateModal" tabindex="-1" aria-labelledby="deleteCandidateModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+    <div class="modal-content" style="border-radius: 12px; overflow: hidden; border: 1px solid #FECACA;">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2" id="deleteCandidateModalLabel">
+          <i data-lucide="alert-triangle" style="width: 18px; height: 18px;"></i>
+          <span>Supprimer le candidat</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="mb-2">Êtes-vous sûr de vouloir supprimer définitivement la candidature de :</p>
+        <p class="fw-bold text-dark fs-6 bg-light p-2.5 rounded-2 border mb-3" id="deleteCandidateName"></p>
+        <div id="deleteCandidateEmployeeNote" class="alert alert-info small mb-0 py-2" style="display: none;">
+          <i data-lucide="shield-check" style="width: 14px; height: 14px;" class="me-1"></i>
+          Ce candidat a déjà une fiche employé : sa fiche employé et son dossier seront conservés.
+        </div>
+      </div>
+      <div class="modal-footer bg-light border-top">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+        <form method="post" id="deleteCandidateForm" action="">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="btn btn-sm btn-danger fw-semibold d-inline-flex align-items-center gap-1">
+            <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+            <span>Supprimer</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE CONFIRMATION DE SUPPRESSION DE L'OFFRE -->
+<div class="modal fade" id="deleteJobDetailModal" tabindex="-1" aria-labelledby="deleteJobDetailModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 12px; overflow: hidden; border: 1px solid #FECACA;">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2" id="deleteJobDetailModalLabel">
+          <i data-lucide="alert-triangle" style="width: 18px; height: 18px;"></i>
+          <span>Confirmer la suppression</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="mb-2">Êtes-vous sûr de vouloir supprimer définitivement l'offre d'emploi :</p>
+        <p class="fw-bold text-dark fs-6 bg-light p-2.5 rounded-2 border mb-3">« {{ job.title }} »</p>
+        <div class="alert alert-warning small mb-0 py-2">
+          <i data-lucide="info" style="width: 14px; height: 14px;" class="me-1"></i>
+          {% if non_approved_count %}
+            <strong>{{ non_approved_count }}</strong> candidature(s) non approuvée(s) seront supprimées.
+          {% else %}
+            Aucune candidature ne sera supprimée.
+          {% endif %}
+          {% if approved_count %}
+            <br><span class="text-success fw-semibold">
+              <i data-lucide="shield-check" style="width:12px;height:12px;" class="me-1"></i>
+              {{ approved_count }} candidat(s) approuvé(s) / employé(s) seront conservés.
+            </span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-footer bg-light border-top">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+        <form method="post" action="{% url 'recruitment:job_delete' job.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-danger fw-semibold d-inline-flex align-items-center gap-1">
+            <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+            <span>Oui, supprimer définitivement</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPT DE FILTRAGE INSTANTANÉ CANDIDATS -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+
+  const searchInput = document.getElementById("candidate-search-input");
+  const statusBtns = document.querySelectorAll(".candidate-status-btn");
+  const candidateItems = document.querySelectorAll(".candidate-item");
+  const emptyFilterMsg = document.getElementById("candidates-empty-filter");
+
+  let currentStatus = "";
+
+  function applyCandidateFilters() {
+    const q = (searchInput ? searchInput.value.trim().toLowerCase() : "");
+    let visibleCount = 0;
+
+    candidateItems.forEach(item => {
+      const name = item.getAttribute("data-name") || "";
+      const email = item.getAttribute("data-email") || "";
+      const phone = item.getAttribute("data-phone") || "";
+      const status = item.getAttribute("data-status") || "";
+
+      const matchQ = !q || name.includes(q) || email.includes(q) || phone.includes(q);
+      const matchStatus = !currentStatus || status === currentStatus;
+
+      if (matchQ && matchStatus) {
+        item.style.display = "";
+        visibleCount++;
+      } else {
+        item.style.display = "none";
+      }
+    });
+
+    if (emptyFilterMsg) {
+      emptyFilterMsg.style.display = (visibleCount === 0 && candidateItems.length > 0) ? "block" : "none";
+    }
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", applyCandidateFilters);
+  }
+
+  statusBtns.forEach(btn => {
+    btn.addEventListener("click", function() {
+      statusBtns.forEach(b => b.classList.remove("active"));
+      this.classList.add("active");
+      currentStatus = this.getAttribute("data-status") || "";
+      applyCandidateFilters();
+    });
+  });
+
+  // Modal suppression candidat
+  document.querySelectorAll(".delete-candidate-btn").forEach(btn => {
+    btn.addEventListener("click", function() {
+      document.getElementById("deleteCandidateName").textContent = "« " + (this.getAttribute("data-candidate-name") || "Candidat") + " »";
+      document.getElementById("deleteCandidateForm").action = this.getAttribute("data-action-url") || "";
+      const note = document.getElementById("deleteCandidateEmployeeNote");
+      if (note) {
+        note.style.display = this.getAttribute("data-has-employee") === "1" ? "block" : "none";
+      }
+    });
+  });
+
+  // Indicateur visuel lors de l'analyse IA
+  const uploadForm = document.getElementById("uploadCvForm");
+  if (uploadForm) {
+    uploadForm.addEventListener("submit", function() {
+      const btn = document.getElementById("uploadCvSubmitBtn");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1.5" role="status" aria-hidden="true" style="width: 14px; height: 14px;"></span><span>Analyse IA en cours…</span>`;
+      }
+    });
+  }
+});
+</script>
+
+{% endblock %}

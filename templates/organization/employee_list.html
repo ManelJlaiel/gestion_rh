@@ -1,52 +1,502 @@
 {% extends "base.html" %}
 {% block title %}Employés{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <h1 class="h3 mb-0">Employés</h1>
+
+<style>
+  .emp-filter-control {
+    height: 36px;
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6;
+    background-color: #ffffff;
+    font-size: 0.82rem;
+    color: #2D4A3E;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .emp-filter-control:hover {
+    border-color: #145C43;
+  }
+  .emp-filter-control:focus,
+  .emp-input-wrapper:focus-within .emp-filter-control {
+    border-color: #145C43 !important;
+    box-shadow: 0 0 0 2.5px rgba(20, 92, 67, 0.14) !important;
+    outline: none !important;
+  }
+  .emp-table {
+    --bs-table-bg: transparent;
+  }
+  .emp-table thead,
+  .emp-table thead tr,
+  .emp-table thead th {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .emp-table tbody tr.emp-row {
+    background-color: rgba(20, 92, 67, 0.035);
+    transition: background-color 0.15s ease;
+  }
+  .emp-table tbody tr.emp-row:hover {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .emp-table tbody tr td {
+    border-bottom: 1px solid rgba(20, 92, 67, 0.08);
+  }
+</style>
+
+<!-- En-tête de page -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 mb-1">Employés</h1>
+    <div class="text-muted small">{{ page.paginator.count }} collaborateur{{ page.paginator.count|pluralize }} au total</div>
+  </div>
   <div class="d-flex gap-2">
-    <a class="btn btn-outline-secondary" href="{% url 'organization:employee_export' %}?{{ request.GET.urlencode }}"><i class="bi bi-download me-1"></i>Exporter (CSV)</a>
-    <a class="btn btn-primary" href="{% url 'organization:employee_create' %}"><i class="bi bi-person-plus me-1"></i>Nouvel employé</a>
+    <a class="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm"
+       href="{% url 'organization:employee_export' %}?{{ request.GET.urlencode }}"
+       style="background: #ffffff; border: 1px solid #D1DDD6; color: #355345; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+      <i data-lucide="download" style="width:16px;height:16px;stroke:#355345;"></i>Exporter (CSV)
+    </a>
+    <a class="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm text-white"
+       href="{% url 'organization:employee_create' %}"
+       style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+      <i data-lucide="user-plus" style="width:16px;height:16px;stroke:#fff;"></i>Nouvel employé
+    </a>
   </div>
 </div>
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md-3"><input class="form-control" name="q" value="{{ f.q }}" placeholder="Nom, matricule, poste, e-mail"></div>
-  <div class="col-6 col-md-2"><select class="form-select" name="department">
-    <option value="">Tous les départements</option>
-    {% for d in departments %}<option value="{{ d.pk }}" {% if f.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
-  </select></div>
-  <div class="col-6 col-md-2"><select class="form-select" name="contract_type">
-    <option value="">Tous les contrats</option>
-    {% for value, label in contract_types %}<option value="{{ value }}" {% if f.contract_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select></div>
-  <div class="col-6 col-md-1"><select class="form-select" name="status">
-    <option value="actif" {% if f.status == "actif" %}selected{% endif %}>Actifs</option>
-    <option value="inactif" {% if f.status == "inactif" %}selected{% endif %}>Inactifs</option>
-    <option value="tous" {% if f.status == "tous" %}selected{% endif %}>Tous</option>
-  </select></div>
-  <div class="col-6 col-md-2"><select class="form-select" name="sort">
-    {% for value, label in sorts %}<option value="{{ value }}" {% if f.sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select></div>
-  <div class="col-md-2 d-grid"><button class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filtrer</button></div>
-</form>
-<div class="card">
+
+<!-- Cartes Statistiques — Style horizontal White Sage (même design que pointage et congés) -->
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <!-- Total Collaborateurs -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #174D3B, #0d3125); box-shadow: 0 2px 6px rgba(23, 77, 59, 0.3);">
+          <i data-lucide="users" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-emp-total" class="fs-4 fw-bold text-dark lh-1">{{ page.paginator.count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Total</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actifs -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);">
+          <i data-lucide="user-check" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-emp-active" class="fs-4 fw-bold text-dark lh-1">0</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Actifs</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- En CDI -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);">
+          <i data-lucide="award" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.3;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-emp-cdi" class="fs-4 fw-bold text-dark lh-1">0</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">En CDI</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Départements -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);">
+          <i data-lucide="building-2" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-emp-dept" class="fs-4 fw-bold text-dark lh-1">{{ departments|length }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Départements</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tableau principal avec filtres dans l'en-tête de section (identique à Congés et Pointage) -->
+<div class="card shadow-sm border mb-4" style="border-color: #E2E8E4 !important; border-radius: 8px; overflow: hidden;">
+  <div class="card-header py-3 px-3" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4; border-radius: 8px 8px 0 0;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <!-- Titre de la section avec badge du nombre d'employés -->
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1.15rem;">
+          <i data-lucide="users" style="width:20px;height:20px;stroke:#145C43;"></i>Liste des Employés
+        </h5>
+        <span id="emp-count-badge" class="badge bg-white text-secondary border px-2.5 py-1 fw-semibold small shadow-sm" style="border-radius: 6px; border-color: #DDE5E0 !important;">
+          {{ page.paginator.count }} collaborateur{{ page.paginator.count|pluralize }}
+        </span>
+      </div>
+
+      <!-- Filtres intégrés -->
+      <form method="get" class="d-flex align-items-center flex-wrap ms-auto mb-0" style="gap: 8px;">
+        <!-- Recherche instantanée -->
+        <div class="emp-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="search" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input type="text" id="emp-search-input" name="q" value="{{ f.q }}" placeholder="Recherche dynamique…" autocomplete="off"
+                 class="form-control form-control-sm emp-filter-control" style="width: 190px; padding-left: 30px;">
+        </div>
+
+        <!-- Filtre Département -->
+        <div class="emp-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="building-2" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="department" class="form-select form-select-sm emp-filter-control" style="width: 165px; padding-left: 30px;" onchange="this.form.submit()">
+            <option value="">Tous départements</option>
+            {% for d in departments %}
+            <option value="{{ d.pk }}" {% if f.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Filtre Contrat -->
+        <div class="emp-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="file-text" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="contract_type" class="form-select form-select-sm emp-filter-control" style="width: 140px; padding-left: 30px;" onchange="this.form.submit()">
+            <option value="">Tous contrats</option>
+            {% for value, label in contract_types %}
+            <option value="{{ value }}" {% if f.contract_type == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Filtre Statut -->
+        <div class="emp-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="activity" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="status" class="form-select form-select-sm emp-filter-control" style="width: 110px; padding-left: 30px;" onchange="this.form.submit()">
+            <option value="actif" {% if f.status == "actif" %}selected{% endif %}>Actifs</option>
+            <option value="inactif" {% if f.status == "inactif" %}selected{% endif %}>Inactifs</option>
+            <option value="tous" {% if f.status == "tous" %}selected{% endif %}>Tous</option>
+          </select>
+        </div>
+
+        <!-- Tri -->
+        <div class="emp-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="arrow-up-down" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="sort" class="form-select form-select-sm emp-filter-control" style="width: 150px; padding-left: 30px;" onchange="this.form.submit()">
+            {% for value, label in sorts %}
+            <option value="{{ value }}" {% if f.sort == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        {% if f.q or f.department or f.contract_type or f.status != "actif" or f.sort != "name" %}
+        <a href="{% url 'organization:employee_list' %}" class="btn btn-sm emp-filter-control d-inline-flex align-items-center gap-1 px-2.5" title="Réinitialiser les filtres" style="color: #6C8E7F;">
+          <i data-lucide="x" style="width: 14px; height: 14px; stroke: #6C8E7F;"></i>Effacer
+        </a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
   <div class="table-responsive">
-    <table class="table table-hover mb-0 align-middle">
-      <thead class="table-light"><tr><th>Matricule</th><th>Nom</th><th>Poste</th><th>Département</th><th>Contrat</th><th>Embauche</th><th>Statut</th></tr></thead>
-      <tbody>
-        {% for e in page %}
-        <tr>
-          <td>{{ e.matricule }}</td>
-          <td><a href="{% url 'organization:employee_detail' e.pk %}">{{ e.last_name }} {{ e.first_name }}</a></td>
-          <td>{{ e.job_title }}</td>
-          <td>{{ e.department|default:"—" }}</td>
-          <td>{{ e.get_contract_type_display }}</td>
-          <td>{{ e.hire_date|date:"d/m/Y" }}</td>
-          <td>{% if e.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>
+    <table class="table table-hover mb-0 align-middle emp-table">
+      <thead>
+        <tr style="border-bottom: 1px solid rgba(20, 92, 67, 0.12);">
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">COLLABORATEUR</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">E-MAIL</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">DÉPARTEMENT</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">RÔLE</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">STATUT</th>
+          <th class="text-end" style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">ACTIONS</th>
         </tr>
-        {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">Aucun employé trouvé.</td></tr>{% endfor %}
+      </thead>
+      <tbody id="emp-table-body">
+        {% for e in page %}
+        <tr class="emp-row"
+            data-name="{{ e.full_name|lower }}"
+            data-cin="{% if e.user and e.user.username %}{{ e.user.username|lower }}{% else %}{{ e.matricule|lower }}{% endif %}"
+            data-email="{{ e.display_email|lower }}"
+            data-job="{{ e.job_title|lower }}"
+            data-department="{{ e.department.name|default:''|lower }}"
+            data-role="{% if e.user and e.user.role %}{{ e.user.role|lower }}{% else %}employe{% endif %}"
+            data-status="{% if e.is_active %}actif{% else %}inactif{% endif %}">
+
+          <!-- Collaborateur avec Avatar et Lien direct vers Fiche Détails -->
+          <td style="padding: 12px 16px;">
+            <div class="d-flex align-items-center gap-2.5">
+              <a href="{% url 'organization:employee_detail' e.pk %}" class="text-decoration-none" title="Voir la fiche de {{ e.full_name }}">
+                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width: 38px; height: 38px; background: rgba(20, 92, 67, 0.09); color: #145C43; font-weight: 700; font-size: 0.82rem; transition: transform 0.15s ease;"
+                     onmouseover="this.style.transform='scale(1.06)';"
+                     onmouseout="this.style.transform='scale(1)';">
+                  {{ e.first_name|slice:":1" }}{{ e.last_name|slice:":1" }}
+                </div>
+              </a>
+              <div>
+                <a href="{% url 'organization:employee_detail' e.pk %}"
+                   class="fw-semibold text-decoration-none d-block"
+                   style="color: #145C43; font-size: 0.92rem; transition: color 0.15s ease;"
+                   title="Consulter les détails de {{ e.full_name }}"
+                   onmouseover="this.style.color='#0a3627';this.style.textDecoration='underline';"
+                   onmouseout="this.style.color='#145C43';this.style.textDecoration='none';">
+                  {{ e.full_name }}
+                </a>
+              </div>
+            </div>
+          </td>
+
+          <!-- E-mail -->
+          <td style="padding: 12px 16px;">
+            <span class="small" style="color: #355345;">{{ e.display_email|default:"—" }}</span>
+          </td>
+
+          <!-- Département -->
+          <td style="padding: 12px 16px;">
+            {% if e.department %}
+            <span class="badge fw-semibold" style="background-color: rgba(20, 92, 67, 0.08); color: #145C43; border-radius: 6px; font-size: 0.76rem; padding: 4px 8px;">
+              {{ e.department.name }}
+            </span>
+            {% else %}
+            <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Rôle -->
+          <td style="padding: 12px 16px;">
+            {% if e.user and e.user.role == 'ADMIN' %}
+            <span class="badge" style="background: #EDE9FE; color: #6D28D9; border: 1px solid #DDD6FE; font-size: 0.72rem; font-weight: 600;">Administrateur</span>
+            {% elif e.user and e.user.role == 'MANAGER' %}
+            <span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-size: 0.72rem; font-weight: 600;">Manager</span>
+            {% elif e.user and e.user.role == 'RH' %}
+            <span class="badge" style="background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; font-size: 0.72rem; font-weight: 600;">RH</span>
+            {% else %}
+            <span class="badge" style="background: #F0FDF4; color: #166534; border: 1px solid #DCFCE7; font-size: 0.72rem; font-weight: 500;">Employé</span>
+            {% endif %}
+          </td>
+
+          <!-- Statut -->
+          <td style="padding: 12px 16px;">
+            {% if e.is_active %}
+            <span class="badge" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+              Actif
+            </span>
+            {% else %}
+            <span class="badge" style="background-color: #F5F5F5; color: #616161; border: 1px solid #E0E0E0; border-radius: 20px; font-size: 0.74rem; padding: 4px 10px; font-weight: 600;">
+              Inactif
+            </span>
+            {% endif %}
+          </td>
+
+          <!-- Actions : Modifier, Désactiver/Réactiver, Réinitialiser mdp -->
+          <td class="text-end text-nowrap" style="padding: 12px 16px;">
+            <div class="d-inline-flex align-items-center" style="gap: 6px;">
+
+              <!-- 0. Aperçu CV (Actif si présent, désactivé sinon) -->
+              {% if e.has_cv %}
+              <a href="{{ e.cv_url }}" target="_blank"
+                 class="d-inline-flex align-items-center justify-content-center"
+                 style="width: 32px; height: 32px; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 8px; color: #065F46; text-decoration: none; transition: background 0.15s ease;"
+                 title="Aperçu du CV de {{ e.full_name }}"
+                 onmouseover="this.style.backgroundColor='#D1FAE5';"
+                 onmouseout="this.style.backgroundColor='#ECFDF5';">
+                <i data-lucide="file-text" style="width: 14px; height: 14px; stroke: #065F46; stroke-width: 2.2;"></i>
+              </a>
+              {% else %}
+              <button type="button" disabled
+                      class="d-inline-flex align-items-center justify-content-center border-0 p-0"
+                      style="width: 32px; height: 32px; background-color: #F5F5F5; border: 1px solid #E0E0E0 !important; border-radius: 8px; opacity: 0.45; cursor: not-allowed;"
+                      title="Aucun CV disponible pour cet employé">
+                <i data-lucide="file-text" style="width: 14px; height: 14px; stroke: #9E9E9E; stroke-width: 2.2;"></i>
+              </button>
+              {% endif %}
+
+              <!-- 1. Modifier -->
+              <a href="{% url 'organization:employee_edit' e.pk %}"
+                 class="d-inline-flex align-items-center justify-content-center"
+                 style="width: 32px; height: 32px; background: #ffffff; border: 1px solid #D1DDD6; border-radius: 8px; color: #2D4A3E; text-decoration: none; transition: background 0.15s ease;"
+                 title="Modifier les informations"
+                 onmouseover="this.style.backgroundColor='#F3F6F4';"
+                 onmouseout="this.style.backgroundColor='#ffffff';">
+                <i data-lucide="pencil" style="width: 14px; height: 14px; stroke: #2D4A3E; stroke-width: 2.2;"></i>
+              </a>
+
+              <!-- 2. Désactiver / Réactiver -->
+              {% if e.user and not e.user.is_admin_role and e.user != request.user %}
+              <form method="post" action="{% url 'administration:user_toggle' e.user.pk %}" class="d-inline m-0" onsubmit="return confirm('{% if e.is_active %}Désactiver{% else %}Réactiver{% endif %} le compte de {{ e.full_name|escapejs }} ?');">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit"
+                        class="d-inline-flex align-items-center justify-content-center border-0 p-0"
+                        style="width: 32px; height: 32px; background-color: {% if e.is_active %}#FFF8E1{% else %}#E8F5E9{% endif %}; border: 1px solid {% if e.is_active %}#FFE082{% else %}#C8E6C9{% endif %} !important; border-radius: 8px; cursor: pointer; transition: background 0.15s ease;"
+                        title="{% if e.is_active %}Désactiver l'employé{% else %}Réactiver l'employé{% endif %}">
+                  <i data-lucide="{% if e.is_active %}user-x{% else %}user-check{% endif %}" style="width: 14px; height: 14px; stroke: {% if e.is_active %}#B45309{% else %}#1B5E20{% endif %}; stroke-width: 2.2;"></i>
+                </button>
+              </form>
+              {% elif not e.user and e != request.user.employee_profile %}
+              <form method="post" action="{% url 'organization:employee_deactivate' e.pk %}" class="d-inline m-0" onsubmit="return confirm('Désactiver l\'employé {{ e.full_name|escapejs }} ?');">
+                {% csrf_token %}
+                <button type="submit"
+                        class="d-inline-flex align-items-center justify-content-center border-0 p-0"
+                        style="width: 32px; height: 32px; background-color: #FFF8E1; border: 1px solid #FFE082 !important; border-radius: 8px; cursor: pointer;"
+                        title="Désactiver l'employé">
+                  <i data-lucide="user-x" style="width: 14px; height: 14px; stroke: #B45309; stroke-width: 2.2;"></i>
+                </button>
+              </form>
+              {% endif %}
+
+              <!-- 3. Réinitialiser le mot de passe -->
+              {% if e.user and not e.user.is_admin_role %}
+              <form method="post" action="{% url 'administration:user_reset' e.user.pk %}" class="d-inline m-0" onsubmit="return confirm('Réinitialiser le mot de passe de {{ e.full_name|escapejs }} ?');">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit"
+                        class="d-inline-flex align-items-center justify-content-center border-0 p-0"
+                        style="width: 32px; height: 32px; background-color: #FFF0F0; border: 1px solid #FFCDD2 !important; border-radius: 8px; cursor: pointer; transition: background 0.15s ease;"
+                        title="Réinitialiser le mot de passe"
+                        onmouseover="this.style.backgroundColor='#FFDDDD';"
+                        onmouseout="this.style.backgroundColor='#FFF0F0';">
+                  <i data-lucide="key" style="width: 14px; height: 14px; stroke: #C62828; stroke-width: 2.2;"></i>
+                </button>
+              </form>
+              {% endif %}
+
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="text-center py-5">
+            <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+              <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: rgba(20, 92, 67, 0.08);">
+                <i data-lucide="users" style="width: 24px; height: 24px; stroke: #145C43;"></i>
+              </div>
+              <div class="fw-semibold text-dark" style="font-size: 1rem;">Aucun employé trouvé</div>
+              <div class="small text-muted">Ajustez vos filtres de recherche ou ajoutez un nouveau collaborateur.</div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr id="emp-no-results" style="display: none;">
+          <td colspan="6" class="text-center py-5">
+            <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+              <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: rgba(20, 92, 67, 0.08);">
+                <i data-lucide="search-x" style="width: 24px; height: 24px; stroke: #145C43;"></i>
+              </div>
+              <div class="fw-semibold text-dark" style="font-size: 1rem;">Aucun collaborateur correspondant</div>
+              <div class="small text-muted">Aucun employé ne correspond aux critères de recherche dynamique.</div>
+            </div>
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
 </div>
+
 {% include "administration/_pagination.html" %}
+
+<script>
+  // Initialisation et recherche instantanée dynamique pour la liste des employés
+  (function () {
+    const searchInput = document.getElementById("emp-search-input");
+    const rows = document.querySelectorAll("#emp-table-body tr.emp-row");
+    const noResultsRow = document.getElementById("emp-no-results");
+    const statTotal = document.getElementById("stat-emp-total");
+    const statActive = document.getElementById("stat-emp-active");
+    const statCdi = document.getElementById("stat-emp-cdi");
+    const badgeTotal = document.getElementById("emp-count-badge");
+
+    // Calcul initial des statistiques à partir des lignes
+    let initialActive = 0;
+    let initialCdi = 0;
+
+    rows.forEach(function (row) {
+      if (row.getAttribute("data-status") === "actif") initialActive++;
+      if ((row.getAttribute("data-contract") || "").includes("cdi")) initialCdi++;
+    });
+
+    if (statActive) statActive.textContent = initialActive;
+    if (statCdi) statCdi.textContent = initialCdi;
+
+    const baseStats = {
+      total: statTotal ? parseInt(statTotal.textContent.trim()) || 0 : 0,
+      active: initialActive,
+      cdi: initialCdi,
+    };
+
+    function filterEmployees() {
+      if (!searchInput) return;
+      const q = searchInput.value.toLowerCase().trim();
+      let visible = 0;
+      let activeCount = 0;
+      let cdiCount = 0;
+
+      rows.forEach(function (row) {
+        const name = row.getAttribute("data-name") || "";
+        const cin = row.getAttribute("data-cin") || "";
+        const email = row.getAttribute("data-email") || "";
+        const job = row.getAttribute("data-job") || "";
+        const dept = row.getAttribute("data-department") || "";
+        const role = row.getAttribute("data-role") || "";
+        const status = row.getAttribute("data-status") || "";
+        const text = (row.innerText || "").toLowerCase();
+
+        const match = !q ||
+          name.includes(q) ||
+          cin.includes(q) ||
+          email.includes(q) ||
+          job.includes(q) ||
+          dept.includes(q) ||
+          role.includes(q) ||
+          status.includes(q) ||
+          text.includes(q);
+
+        row.style.display = match ? "" : "none";
+
+        if (match) {
+          visible++;
+          if (status === "actif") activeCount++;
+          if ((row.getAttribute("data-contract") || "").includes("cdi")) cdiCount++;
+        }
+      });
+
+      if (noResultsRow) {
+        noResultsRow.style.display = (visible === 0 && rows.length > 0) ? "" : "none";
+      }
+
+      if (q === "") {
+        if (statTotal) statTotal.textContent = baseStats.total;
+        if (statActive) statActive.textContent = baseStats.active;
+        if (statCdi) statCdi.textContent = baseStats.cdi;
+        if (badgeTotal) badgeTotal.textContent = baseStats.total + (baseStats.total > 1 ? " collaborateurs" : " collaborateur");
+      } else {
+        if (statTotal) statTotal.textContent = visible;
+        if (statActive) statActive.textContent = activeCount;
+        if (statCdi) statCdi.textContent = cdiCount;
+        if (badgeTotal) badgeTotal.textContent = visible + (visible > 1 ? " collaborateurs" : " collaborateur");
+      }
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener("input", filterEmployees);
+      if (searchInput.value.trim() !== "") {
+        filterEmployees();
+      }
+    }
+  })();
+
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+  });
+</script>
 {% endblock %}

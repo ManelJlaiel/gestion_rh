@@ -27,9 +27,9 @@
   <li>
     <a class="nav-link {% if 'department' in url_name %}active{% endif %}"
        href="{% url 'organization:department_list' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Départements">
+       data-bs-toggle="tooltip" data-bs-placement="right" title="Départements & Projets">
       <i data-lucide="network"></i>
-      <span class="nav-link-text">Départements</span>
+      <span class="nav-link-text">Départements & Projets</span>
     </a>
   </li>
   <li>
@@ -72,17 +72,17 @@
       <span class="nav-link-text">Paie</span>
     </a>
   </li>
+  <li>
+    <a class="nav-link {% if app_name == 'recruitment' %}active{% endif %}"
+       href="{% url 'recruitment:dashboard' %}"
+       data-bs-toggle="tooltip" data-bs-placement="right" title="Recruitment">
+      <i data-lucide="file-search"></i>
+      <span class="nav-link-text">Recruitment</span>
+    </a>
+  </li>
 
   <!-- ADMINISTRATION -->
   <li class="nav-section-title">Administration</li>
-  <li>
-    <a class="nav-link {% if 'user' in url_name and app_name == 'administration' %}active{% endif %}"
-       href="{% url 'administration:users' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Comptes & Accès">
-      <i data-lucide="shield-check"></i>
-      <span class="nav-link-text">Comptes & Accès</span>
-    </a>
-  </li>
   <li>
     <a class="nav-link {% if url_name == 'audit' %}active{% endif %}"
        href="{% url 'administration:audit' %}"
@@ -108,14 +108,6 @@
        data-bs-toggle="tooltip" data-bs-placement="right" title="Mon profil">
       <i data-lucide="user"></i>
       <span class="nav-link-text">Mon profil</span>
-    </a>
-  </li>
-  <li>
-    <a class="nav-link {% if url_name == 'password_change' %}active{% endif %}"
-       href="{% url 'password_change' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Mot de passe">
-      <i data-lucide="key"></i>
-      <span class="nav-link-text">Mot de passe</span>
     </a>
   </li>
 
@@ -147,9 +139,9 @@
   <li>
     <a class="nav-link {% if 'department' in url_name %}active{% endif %}"
        href="{% url 'organization:department_list' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Départements">
+       data-bs-toggle="tooltip" data-bs-placement="right" title="Départements & Projets">
       <i data-lucide="network"></i>
-      <span class="nav-link-text">Départements</span>
+      <span class="nav-link-text">Départements & Projets</span>
     </a>
   </li>
   <li>
@@ -193,6 +185,14 @@
     </a>
   </li>
   <li>
+    <a class="nav-link {% if app_name == 'recruitment' %}active{% endif %}"
+       href="{% url 'recruitment:dashboard' %}"
+       data-bs-toggle="tooltip" data-bs-placement="right" title="Recruitment">
+      <i data-lucide="file-search"></i>
+      <span class="nav-link-text">Recruitment</span>
+    </a>
+  </li>
+  <li>
     <a class="nav-link {% if 'settings' in url_name %}active{% endif %}"
        href="{% url 'administration:settings_home' %}"
        data-bs-toggle="tooltip" data-bs-placement="right" title="Paramètres">
@@ -208,14 +208,6 @@
        data-bs-toggle="tooltip" data-bs-placement="right" title="Mon profil">
       <i data-lucide="user"></i>
       <span class="nav-link-text">Mon profil</span>
-    </a>
-  </li>
-  <li>
-    <a class="nav-link {% if url_name == 'password_change' %}active{% endif %}"
-       href="{% url 'password_change' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Mot de passe">
-      <i data-lucide="key"></i>
-      <span class="nav-link-text">Mot de passe</span>
     </a>
   </li>
 
@@ -245,19 +237,19 @@
     </a>
   </li>
   <li>
-    <a class="nav-link {% if app_name == 'leaves' %}active{% endif %}"
-       href="{% url 'leaves:leave_list' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Congés">
-      <i data-lucide="calendar-days"></i>
-      <span class="nav-link-text">Congés</span>
-    </a>
-  </li>
-  <li>
     <a class="nav-link {% if url_name == 'org_chart' %}active{% endif %}"
        href="{% url 'organization:org_chart' %}"
        data-bs-toggle="tooltip" data-bs-placement="right" title="Organigramme">
       <i data-lucide="git-fork"></i>
       <span class="nav-link-text">Organigramme</span>
+    </a>
+  </li>
+  <li>
+    <a class="nav-link {% if 'document' in url_name %}active{% endif %}"
+       href="{% url 'organization:document_list' %}"
+       data-bs-toggle="tooltip" data-bs-placement="right" title="Documents">
+      <i data-lucide="folder"></i>
+      <span class="nav-link-text">Documents</span>
     </a>
   </li>
 
@@ -268,14 +260,6 @@
        data-bs-toggle="tooltip" data-bs-placement="right" title="Mon profil">
       <i data-lucide="user"></i>
       <span class="nav-link-text">Mon profil</span>
-    </a>
-  </li>
-  <li>
-    <a class="nav-link {% if url_name == 'password_change' %}active{% endif %}"
-       href="{% url 'password_change' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Mot de passe">
-      <i data-lucide="key"></i>
-      <span class="nav-link-text">Mot de passe</span>
     </a>
   </li>
 
@@ -305,19 +289,19 @@
     </a>
   </li>
   <li>
+    <a class="nav-link {% if 'document' in url_name %}active{% endif %}"
+       href="{% url 'organization:document_list' %}"
+       data-bs-toggle="tooltip" data-bs-placement="right" title="Documents">
+      <i data-lucide="folder"></i>
+      <span class="nav-link-text">Documents</span>
+    </a>
+  </li>
+  <li>
     <a class="nav-link {% if url_name == 'org_chart' %}active{% endif %}"
        href="{% url 'organization:org_chart' %}"
        data-bs-toggle="tooltip" data-bs-placement="right" title="Organigramme">
       <i data-lucide="git-fork"></i>
       <span class="nav-link-text">Organigramme</span>
-    </a>
-  </li>
-  <li>
-    <a class="nav-link {% if url_name == 'password_change' %}active{% endif %}"
-       href="{% url 'password_change' %}"
-       data-bs-toggle="tooltip" data-bs-placement="right" title="Mot de passe">
-      <i data-lucide="key"></i>
-      <span class="nav-link-text">Mot de passe</span>
     </a>
   </li>
 

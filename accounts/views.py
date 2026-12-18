@@ -14,6 +14,7 @@ from attendance.models import Attendance
 from audit.models import AuditLog, log_action
 from leaves.models import Holiday, LeaveRequest, LeaveType
 from organization.models import Department, Employee
+from recruitment.models import Candidate, JobOffer
 
 from .forms import StyledPasswordChangeForm
 
@@ -78,6 +79,11 @@ def home(request):
         dept_stats = list(zip(dept_labels, dept_data))
         max_dept_count = max(dept_data) if dept_data else 1
 
+        # Recrutement
+        active_jobs_count = JobOffer.objects.filter(status=JobOffer.Status.ACTIVE).count()
+        total_candidatures = Candidate.objects.count()
+        shortlisted_count_rh = Candidate.objects.filter(status=Candidate.Status.SHORTLISTED).count()
+
         context = {
             "employee": hr_employee,
             "my_today_attendance": my_today_attendance,
@@ -100,6 +106,9 @@ def home(request):
             "dept_stats": dept_stats,
             "max_dept_count": max(max_dept_count, 1),
             "banner_subtitle": "Supervision globale des effectifs, du pointage et des demandes de congés",
+            "active_jobs_count": active_jobs_count,
+            "total_candidatures": total_candidatures,
+            "shortlisted_count_rh": shortlisted_count_rh,
         }
         return render(request, "dashboards/dashboard_rh.html", context)
 
@@ -186,6 +195,9 @@ def home(request):
         my_today_attendance = (
             Attendance.objects.filter(employee=employee, date=today).first() if employee else None
         )
+        recent_attendances = (
+            Attendance.objects.filter(employee=employee).order_by("-date")[:5] if employee else []
+        )
 
         team_pending_count = len(team_pending_leaves)
 
@@ -206,6 +218,8 @@ def home(request):
             "team_status_list": team_status_list,
             "team_pending_leaves": team_pending_leaves,
             "my_today_attendance": my_today_attendance,
+            "recent_attendances": recent_attendances,
+            "leave_types": LeaveType.objects.all(),
         }
         return render(request, "dashboards/dashboard_manager.html", context)
 
@@ -272,6 +286,7 @@ def home(request):
         "is_late": is_late,
         "is_past_5pm": is_past_5pm,
         "banner_subtitle": "Votre espace collaborateur : fiche personnelle, présences, congés et documents",
+        "leave_types": LeaveType.objects.all(),
     }
     return render(request, "dashboards/dashboard_employee.html", context)
 
@@ -284,7 +299,17 @@ class RateLimitedLoginView(auth_views.LoginView):
     """
 
     template_name = "registration/login.html"
-    redirect_authenticated_user = True
+    # Ne pas rediriger automatiquement les utilisateurs déjà connectés :
+    # cela permet de changer de compte sans erreur CSRF.
+    redirect_authenticated_user = False
+
+    def get(self, request, *args, **kwargs):
+        # Si un utilisateur déjà connecté visite /login/,
+        # on flush sa session pour éviter les conflits CSRF lors d'un changement de compte.
+        if request.user.is_authenticated:
+            from django.contrib.auth import logout as auth_logout
+            auth_logout(request)
+        return super().get(request, *args, **kwargs)
 
     def _cache_key(self):
         username = self.request.POST.get("username", "").strip().lower()

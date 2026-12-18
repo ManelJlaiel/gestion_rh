@@ -1,26 +1,488 @@
 {% extends "base.html" %}
 {% block title %}Départements{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Départements</h1>
-  <a class="btn btn-primary" href="{% url 'organization:department_create' %}"><i class="bi bi-plus-lg me-1"></i>Nouveau département</a>
+
+<style>
+  .dept-filter-control {
+    height: 36px;
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6;
+    background-color: #ffffff;
+    font-size: 0.82rem;
+    color: #2D4A3E;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .dept-filter-control:hover {
+    border-color: #145C43;
+  }
+  .dept-filter-control:focus,
+  .dept-input-wrapper:focus-within .dept-filter-control {
+    border-color: #145C43 !important;
+    box-shadow: 0 0 0 2.5px rgba(20, 92, 67, 0.14) !important;
+    outline: none !important;
+  }
+
+  /* Cartes Départements : Forest Green 7% d'opacité, moderne & élégant */
+  .dept-card {
+    background-color: rgba(20, 92, 67, 0.07);
+    border: 1px solid rgba(20, 92, 67, 0.16);
+    border-radius: 14px;
+    padding: 22px 24px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .dept-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(20, 92, 67, 0.32);
+    box-shadow: 0 8px 24px rgba(20, 92, 67, 0.12);
+  }
+
+  /* Ligne Employés sans fond, cliquable avec survol subtil */
+  .dept-employees-row {
+    border-radius: 6px;
+    padding: 3px 6px !important;
+    margin: 0 -6px;
+    transition: background-color 0.15s ease;
+  }
+  .dept-employees-row:hover {
+    background-color: rgba(20, 92, 67, 0.08);
+  }
+</style>
+
+<!-- En-tête de page -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 mb-1">Départements & Projets</h1>
+    <div class="text-muted small">{{ departments_count }} structure{{ departments_count|pluralize }} au total</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm d-flex align-items-center gap-1 shadow-sm text-white"
+       href="{% url 'organization:department_create' %}"
+       style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+      <i data-lucide="plus-circle" style="width:16px;height:16px;stroke:#fff;"></i>Nouveau
+    </a>
+  </div>
 </div>
-<div class="card"><div class="table-responsive">
-  <table class="table table-hover mb-0 align-middle">
-    <thead class="table-light"><tr><th>Nom</th><th>Responsable</th><th>Effectif actif</th><th>Description</th><th class="text-end">Actions</th></tr></thead>
-    <tbody>
-      {% for d in departments %}
-      <tr>
-        <td>{{ d.name }}</td><td>{{ d.head.full_name|default:"—" }}</td><td>{{ d.headcount }}</td><td>{{ d.description|truncatechars:60 }}</td>
-        <td class="text-end d-flex gap-2 justify-content-end">
-          <a class="btn btn-sm btn-outline-secondary" href="{% url 'organization:department_edit' d.pk %}">Modifier</a>
-          <form method="post" action="{% url 'organization:department_delete' d.pk %}" onsubmit="return confirm('Supprimer ce département ?');">{% csrf_token %}
-            <button class="btn btn-sm btn-outline-danger" aria-label="Supprimer"><i class="bi bi-trash"></i></button>
-          </form>
-        </td>
-      </tr>
-      {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Aucun département.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-</div></div>
+
+<!-- Cartes Statistiques -->
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <!-- Total -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100 dept-kind-filter-card"
+         style="cursor:pointer;background-color: #F4F7F5; border: {% if not kind_filter %}2px solid #145C43{% else %}1px solid #DCE5DF{% endif %} !important; border-radius: 8px !important; padding: 16px 18px !important;"
+         onclick="window.location.href='{% url 'organization:department_list' %}'">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #174D3B, #0d3125); box-shadow: 0 2px 6px rgba(23, 77, 59, 0.3);">
+          <i data-lucide="network" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ departments_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Total</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Départements -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100 dept-kind-filter-card"
+         style="cursor:pointer;background-color: #F4F7F5; border: {% if kind_filter == 'DEPT' %}2px solid #1d4ed8{% else %}1px solid #DCE5DF{% endif %} !important; border-radius: 8px !important; padding: 16px 18px !important;"
+         onclick="window.location.href='{% url 'organization:department_list' %}?kind=DEPT'">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 2px 6px rgba(59,130,246,0.3);">
+          <i data-lucide="building-2" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ dept_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Départements</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Projets -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100 dept-kind-filter-card"
+         style="cursor:pointer;background-color: #F4F7F5; border: {% if kind_filter == 'PROJ' %}2px solid #6d28d9{% else %}1px solid #DCE5DF{% endif %} !important; border-radius: 8px !important; padding: 16px 18px !important;"
+         onclick="window.location.href='{% url 'organization:department_list' %}?kind=PROJ'">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 2px 6px rgba(139,92,246,0.3);">
+          <i data-lucide="folder-kanban" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ proj_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Projets</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Employés -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);">
+          <i data-lucide="users" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ employees_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Employés</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Barre d'outils et En-tête de section -->
+<div class="card shadow-sm border mb-4" style="border-color: #E2E8E4 !important; border-radius: 8px; overflow: hidden;">
+  <div class="card-header py-3 px-3" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <!-- Titre -->
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1.05rem;">
+          <i data-lucide="network" style="width:18px;height:18px;stroke:#145C43;"></i>
+          {% if kind_filter == 'PROJ' %}Projets{% elif kind_filter == 'DEPT' %}Départements{% else %}Départements & Projets{% endif %}
+        </h5>
+        <span id="dept-count-badge" class="badge bg-white text-secondary border px-2 py-1 fw-semibold small shadow-sm" style="border-radius: 6px; border-color: #DDE5E0 !important;">
+          {{ departments|length }} structure{{ departments|length|pluralize }}
+        </span>
+      </div>
+
+      <!-- Filtres -->
+      <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
+        <!-- Filtre type (GET) -->
+        <form method="get" class="d-flex align-items-center gap-2">
+          <div class="dept-input-wrapper position-relative d-flex align-items-center">
+            <i data-lucide="layers" class="position-absolute text-muted" style="width:14px;height:14px;stroke:#5A7366;left:10px;z-index:2;pointer-events:none;"></i>
+            <select name="kind" class="form-select form-select-sm dept-filter-control" style="width:170px;padding-left:30px;" onchange="this.form.submit()">
+              <option value="">Tous les types</option>
+              <option value="DEPT" {% if kind_filter == 'DEPT' %}selected{% endif %}>Départements</option>
+              <option value="PROJ" {% if kind_filter == 'PROJ' %}selected{% endif %}>Projets</option>
+            </select>
+          </div>
+          {% if kind_filter %}
+          <a href="{% url 'organization:department_list' %}" class="btn btn-sm dept-filter-control d-inline-flex align-items-center gap-1 px-2" title="Réinitialiser" style="color:#6C8E7F;">
+            <i data-lucide="x" style="width:14px;height:14px;stroke:#6C8E7F;"></i>Effacer
+          </a>
+          {% endif %}
+        </form>
+        <!-- Recherche JS (live) -->
+        <div class="dept-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="search" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input type="text" id="dept-search-input" placeholder="Rechercher…" autocomplete="off"
+                 class="form-control form-control-sm dept-filter-control" style="width: 200px; padding-left: 30px;">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Grille des Départements / Projets -->
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-4" id="dept-cards-grid">
+  {% for d in departments %}
+  <div class="col dept-card-wrapper"
+       data-name="{{ d.name|lower }}"
+       data-head="{{ d.head.full_name|default:''|lower }}"
+       data-headcount="{{ d.headcount }}"
+       data-desc="{{ d.description|default:''|lower }}"
+       data-kind="{{ d.kind }}">
+    <div class="dept-card">
+
+      <!-- Partie Haute : Titre & Type -->
+      <div>
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <h4 class="fw-bold mb-0 text-truncate me-2" style="color: #145C43; font-size: 1.15rem; letter-spacing: -0.01em;" title="{{ d.name }}">{{ d.name }}</h4>
+          {% if d.is_project %}
+          <span class="badge flex-shrink-0 d-inline-flex align-items-center"
+                style="background-color: #EDE9FE; color: #6D28D9; border: 1px solid #DDD6FE; border-radius: 20px; font-size: 0.72rem; padding: 3px 10px; font-weight: 600;">
+            <i data-lucide="folder-kanban" style="width: 12px; height: 12px; margin-right: 4px; stroke: #6D28D9;"></i>
+            Projet
+          </span>
+          {% else %}
+          <span class="badge flex-shrink-0 d-inline-flex align-items-center"
+                style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 20px; font-size: 0.72rem; padding: 3px 10px; font-weight: 600;">
+            <i data-lucide="building-2" style="width: 12px; height: 12px; margin-right: 4px; stroke: #1B5E20;"></i>
+            Département
+          </span>
+          {% endif %}
+        </div>
+
+        <p class="mb-3" style="color: #4A6558; font-size: 0.85rem; line-height: 1.45; min-height: 38px;">
+          {% if d.description %}
+            {{ d.description|truncatechars:85 }}
+          {% elif d.is_project %}
+            Coordination et gestion des activités du projet.
+          {% else %}
+            Coordination et gestion des activités du département.
+          {% endif %}
+        </p>
+
+        <!-- Ligne de séparation subtile -->
+        <div style="border-top: 1px solid rgba(20, 92, 67, 0.12); margin-bottom: 14px;"></div>
+
+        <!-- Manager / Responsable & Employés -->
+        <div class="d-flex flex-column gap-2 mb-1">
+          <!-- Responsable / Manager -->
+          <div class="d-flex justify-content-between align-items-center">
+            <span style="color: #4A6558; font-size: 0.88rem; font-weight: 500;">{{ d.head_label }}</span>
+            <span class="fw-semibold text-truncate ms-2" style="color: #145C43; font-size: 0.92rem; max-width: 65%; text-align: right;" title="{{ d.head.full_name|default:'Non assigné' }}">
+              {{ d.head.full_name|default:"Non assigné" }}
+            </span>
+          </div>
+
+          <!-- Employés (Cliquable avec popup) -->
+          <div class="d-flex justify-content-between align-items-center py-1 dept-employees-row"
+               data-bs-toggle="modal"
+               data-bs-target="#deptEmployeesModal-{{ d.pk }}"
+               role="button"
+               style="cursor: pointer;"
+               title="Cliquer pour afficher la liste des collaborateurs">
+            <span style="color: #4A6558; font-size: 0.88rem; font-weight: 500;">Employés</span>
+            <div class="d-inline-flex align-items-center gap-1 text-decoration-none fw-bold" style="color: #145C43; font-size: 1.05rem;">
+              <span>{% if d.member_count < 10 %}0{{ d.member_count }}{% else %}{{ d.member_count }}{% endif %}</span>
+              <i data-lucide="chevron-right" style="width: 15px; height: 15px; stroke: #145C43;"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions : Voir détails à gauche, Modifier & Supprimer à droite -->
+      <div class="d-flex align-items-center justify-content-between pt-3 mt-3" style="border-top: 1px solid rgba(20, 92, 67, 0.12);">
+        <a href="{% url 'organization:department_detail' d.pk %}"
+           class="d-inline-flex align-items-center gap-1.5 text-decoration-none fw-semibold"
+           style="color: #145C43; font-size: 0.86rem; transition: color 0.15s ease;"
+           title="Consulter les détails">
+          <span>Voir détails</span>
+          <i data-lucide="arrow-right" style="width: 14px; height: 14px; stroke: #145C43; stroke-width: 2.2;"></i>
+        </a>
+
+        <div class="d-flex align-items-center" style="gap: 10px;">
+          <a href="{% url 'organization:department_edit' d.pk %}"
+             class="d-inline-flex align-items-center justify-content-center"
+             style="width: 36px; height: 36px; background-color: rgba(20, 92, 67, 0.09); color: #145C43; border: 1px solid rgba(20, 92, 67, 0.22); border-radius: 10px; transition: background-color 0.18s ease, box-shadow 0.18s ease; text-decoration: none;"
+             title="Modifier"
+             onmouseover="this.style.backgroundColor='rgba(20,92,67,0.17)';this.style.boxShadow='0 3px 10px rgba(20,92,67,0.18)';"
+             onmouseout="this.style.backgroundColor='rgba(20,92,67,0.09)';this.style.boxShadow='none';">
+            <i data-lucide="pencil" style="width: 15px; height: 15px; stroke: #145C43; stroke-width: 2.2;"></i>
+          </a>
+
+          <button type="button"
+                  class="d-inline-flex align-items-center justify-content-center border-0"
+                  style="width: 36px; height: 36px; background-color: #FFF0F0; border: 1px solid #FFCDD2 !important; border-radius: 10px; transition: background-color 0.18s ease, box-shadow 0.18s ease; cursor: pointer;"
+                  title="Supprimer"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteDeptModal-{{ d.pk }}"
+                  onmouseover="this.style.backgroundColor='#FFDDDD';this.style.boxShadow='0 3px 10px rgba(198,40,40,0.18)';"
+                  onmouseout="this.style.backgroundColor='#FFF0F0';this.style.boxShadow='none';">
+            <i data-lucide="trash-2" style="width: 15px; height: 15px; stroke: #C62828; stroke-width: 2.2;"></i>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal Popup : Confirmation Suppression -->
+  <div class="modal fade" id="deleteDeptModal-{{ d.pk }}" tabindex="-1" aria-labelledby="deleteDeptModalLabel-{{ d.pk }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+      <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+        <div class="modal-body p-4 text-center">
+          <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3"
+               style="width: 52px; height: 52px; background-color: #FFF0F0; border: 1px solid #FFCDD2;">
+            <i data-lucide="trash-2" style="width: 24px; height: 24px; stroke: #C62828; stroke-width: 2.2;"></i>
+          </div>
+          <h5 class="fw-bold text-dark mb-2" id="deleteDeptModalLabel-{{ d.pk }}">
+            Supprimer {% if d.is_project %}le projet{% else %}le département{% endif %} ?
+          </h5>
+          <p class="text-muted small mb-3" style="line-height: 1.5;">
+            Êtes-vous sûr de vouloir supprimer définitivement {% if d.is_project %}le projet{% else %}le département{% endif %} <strong class="text-dark">« {{ d.name }} »</strong> ?
+          </p>
+          <div class="p-2.5 rounded-3 text-start small mb-4" style="background-color: #FFF8E1; border: 1px solid #FFE082; color: #856404; font-size: 0.78rem;">
+            <i data-lucide="alert-triangle" class="me-1 d-inline" style="width: 13px; height: 13px;"></i>
+            Les collaborateurs associés ne seront pas supprimés mais n'auront plus de structure rattachée.
+          </div>
+          <div class="d-flex justify-content-center gap-2">
+            <button type="button" class="btn btn-sm px-3 py-2 fw-medium"
+                    data-bs-dismiss="modal"
+                    style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff;">
+              Annuler
+            </button>
+            <form method="post" action="{% url 'organization:department_delete' d.pk %}" class="d-inline m-0">
+              {% csrf_token %}
+              <button type="submit"
+                      class="btn btn-sm px-3 py-2 text-white fw-semibold"
+                      style="background-color: #C62828; border: 1px solid #C62828; border-radius: 8px;">
+                Confirmer la suppression
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Popup : Liste des Employés de la structure (hors responsable) -->
+  <div class="modal fade" id="deptEmployeesModal-{{ d.pk }}" tabindex="-1" aria-labelledby="deptEmployeesLabel-{{ d.pk }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 500px;">
+      <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+
+        <!-- Header du popup -->
+        <div class="d-flex align-items-center justify-content-between px-4 pt-3 pb-2 border-bottom" style="border-color: #EEF4F0 !important;">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-2 d-flex align-items-center justify-content-center"
+                 style="width: 32px; height: 32px; background: rgba(20, 92, 67, 0.1); color: #145C43;">
+              <i data-lucide="users" style="width: 17px; height: 17px; stroke: #145C43;"></i>
+            </div>
+            <div>
+              <h6 class="fw-bold mb-0" id="deptEmployeesLabel-{{ d.pk }}" style="color: #145C43; font-size: 1.02rem;">
+                {{ d.name }}
+              </h6>
+              <div class="text-muted" style="font-size: 0.74rem;">
+                Collaborateurs (hors {{ d.head_label|lower }}) &bull; {{ d.member_count }} membre{{ d.member_count|pluralize }}
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer" style="font-size: 0.78rem; opacity: 0.65;"></button>
+        </div>
+
+        <!-- Corps du popup : Liste des employés -->
+        <div class="modal-body px-4 py-3">
+          {% if d.member_employees %}
+          <div class="list-group list-group-flush gap-2">
+            {% for emp in d.member_employees %}
+            <div class="list-group-item px-3 py-2.5 rounded-3 d-flex align-items-center justify-content-between border"
+                 style="background-color: #FAFBFB; border-color: #E2ECE5 !important;">
+              <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width: 36px; height: 36px; background: rgba(20, 92, 67, 0.08); color: #145C43; font-weight: 700; font-size: 0.78rem;">
+                  {{ emp.first_name|slice:":1" }}{{ emp.last_name|slice:":1" }}
+                </div>
+                <div>
+                  <a href="{% url 'organization:employee_detail' emp.pk %}" class="fw-semibold text-decoration-none" style="color: #145C43; font-size: 0.9rem;">
+                    {{ emp.full_name }}
+                  </a>
+                  <div class="text-muted small" style="font-size: 0.76rem;">
+                    {% if emp.display_email %}{{ emp.display_email }}{% else %}Collaborateur actif{% endif %}
+                  </div>
+                </div>
+              </div>
+
+              {% if emp.matricule %}
+              <span class="badge fw-semibold" style="background-color: #ffffff; color: #145C43; border: 1px solid #D0E1D7; border-radius: 6px; font-size: 0.74rem; padding: 4px 8px; white-space: nowrap;">
+                {{ emp.matricule }}
+              </span>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="text-center py-4">
+            <div class="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-2"
+                 style="width: 44px; height: 44px; background: rgba(20, 92, 67, 0.08);">
+              <i data-lucide="user-check" style="width: 20px; height: 20px; stroke: #145C43;"></i>
+            </div>
+            <div class="fw-semibold text-dark" style="font-size: 0.92rem;">Aucun collaborateur supplémentaire</div>
+            <div class="small text-muted">Cette structure ne compte actuellement que son {{ d.head_label|lower }}.</div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Pied du popup -->
+        <div class="modal-footer border-0 px-4 py-2.5 d-flex justify-content-between align-items-center"
+             style="background-color: #F8FAF9; border-top: 1px solid #EEF4F0 !important;">
+          <a href="{% url 'organization:employee_list' %}?department={{ d.pk }}" class="small fw-semibold text-decoration-none" style="color: #145C43; font-size: 0.8rem;">
+            Voir dans l'annuaire &rarr;
+          </a>
+          <button type="button" class="btn btn-sm px-3 py-1.5 fw-medium"
+                  data-bs-dismiss="modal"
+                  style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff; font-size: 0.83rem;">
+            Fermer
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="card border-0 text-center py-5 shadow-sm" style="background-color: #F8FAF9; border-radius: 12px;">
+      <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: rgba(20, 92, 67, 0.08);">
+          <i data-lucide="layers" style="width: 24px; height: 24px; stroke: #145C43;"></i>
+        </div>
+        <div class="fw-semibold text-dark" style="font-size: 1rem;">Aucune structure trouvée</div>
+        <div class="small text-muted">Commencez par ajouter votre premier département ou projet.</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- État résultat vide pour la recherche dynamique -->
+<div id="dept-no-results" style="display: none;" class="mb-4">
+  <div class="card border-0 text-center py-5 shadow-sm" style="background-color: #F8FAF9; border-radius: 12px;">
+    <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+      <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: rgba(20, 92, 67, 0.08);">
+        <i data-lucide="search-x" style="width: 24px; height: 24px; stroke: #145C43;"></i>
+      </div>
+      <div class="fw-semibold text-dark" style="font-size: 1rem;">Aucun résultat correspondant</div>
+      <div class="small text-muted">Aucune structure ne correspond à votre recherche.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Instant dynamic search in department & project cards
+  (function () {
+    const searchInput = document.getElementById("dept-search-input");
+    if (!searchInput) return;
+
+    const cards = document.querySelectorAll("#dept-cards-grid .dept-card-wrapper");
+    const noResults = document.getElementById("dept-no-results");
+    const badgeDept = document.getElementById("dept-count-badge");
+    const totalStructures = cards.length;
+
+    function filterDepartments() {
+      const q = searchInput.value.toLowerCase().trim();
+      let visible = 0;
+
+      cards.forEach(function (col) {
+        const name = col.getAttribute("data-name") || "";
+        const head = col.getAttribute("data-head") || "";
+        const desc = col.getAttribute("data-desc") || "";
+        const text = (col.innerText || "").toLowerCase();
+
+        const match = !q ||
+          name.includes(q) ||
+          head.includes(q) ||
+          desc.includes(q) ||
+          text.includes(q);
+
+        col.style.display = match ? "" : "none";
+        if (match) visible++;
+      });
+
+      if (noResults) {
+        noResults.style.display = (visible === 0 && cards.length > 0) ? "" : "none";
+      }
+
+      if (badgeDept) {
+        const count = q === "" ? totalStructures : visible;
+        badgeDept.textContent = count + (count > 1 ? " structures" : " structure");
+      }
+    }
+
+    searchInput.addEventListener("input", filterDepartments);
+
+    if (searchInput.value.trim() !== "") {
+      filterDepartments();
+    }
+  })();
+</script>
 {% endblock %}

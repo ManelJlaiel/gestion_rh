@@ -27,3 +27,24 @@ class PayrollRate(models.Model):
 
     def __str__(self):
         return f"{self.label} : {self.rate} %"
+
+
+class RoleSalary(models.Model):
+    """Salaire de base fixe par rôle paramétré par l'administrateur."""
+
+    class Role(models.TextChoices):
+        MANAGER = "MANAGER", "Manager"
+        RH = "RH", "RH"
+        EMPLOYE = "EMPLOYE", "Employé"
+
+    role = models.CharField("rôle", max_length=10, choices=Role.choices, unique=True)
+    base_salary = models.DecimalField("salaire de base (DT)", max_digits=10, decimal_places=3, default=1800)
+
+    class Meta:
+        ordering = ["role"]
+        verbose_name = "salaire par rôle"
+        verbose_name_plural = "salaires par rôle"
+
+    def __str__(self):
+        return f"{self.get_role_display()} : {self.base_salary} DT"
+

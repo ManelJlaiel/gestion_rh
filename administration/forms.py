@@ -4,7 +4,7 @@ from django.contrib.auth.password_validation import validate_password
 
 from leaves.models import Holiday, LeaveType
 from organization.models import Department
-from payroll.models import PayrollRate
+from payroll.models import PayrollRate, RoleSalary
 
 User = get_user_model()
 
@@ -56,6 +56,23 @@ class PayrollRateForm(BootstrapMixin, forms.ModelForm):
         if low is not None and high is not None and high <= low:
             self.add_error("upper_bound", "La borne supérieure doit dépasser la borne inférieure.")
         return data
+
+
+class RoleSalaryForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = RoleSalary
+        fields = ["role", "base_salary"]
+
+    def save(self, commit=True):
+        instance = super().save(commit=commit)
+        if commit:
+            from organization.models import Employee
+            role = instance.role
+            salary = instance.base_salary
+            Employee.objects.filter(is_active=True, user__role=role).update(base_salary=salary)
+            if role == "EMPLOYE":
+                Employee.objects.filter(is_active=True, user__isnull=True).update(base_salary=salary)
+        return instance
 
 
 from django.db.models import Q

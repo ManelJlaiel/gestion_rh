@@ -1,96 +1,755 @@
 {% extends "base.html" %}
-{% block title %}{{ employee.full_name }}{% endblock %}
+{% load static %}
+{% block title %}{{ employee.full_name }} — Fiche employé{% endblock %}
+
 {% block content %}
-<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
-  <div>
-    <h1 class="h3 mb-1">{{ employee.full_name }}
-      {% if employee.is_active %}<span class="badge text-bg-success fs-6">Actif</span>{% else %}<span class="badge text-bg-secondary fs-6">Inactif</span>{% endif %}
-    </h1>
-    <div class="text-muted">{{ employee.matricule }} · {{ employee.job_title }}</div>
-  </div>
-  <div class="d-flex gap-2 flex-wrap">
-    {% if is_rh and not is_self %}
-      <a class="btn btn-outline-primary" href="{% url 'organization:employee_edit' employee.pk %}"><i class="bi bi-pencil me-1"></i>Modifier</a>
+
+{# ── styles locaux ───────────────────────────────────────────────────────── #}
+<style>
+  :root {
+    --fg: #145C43;
+    --fg-mid: #1f7e5e;
+    --fg-light: rgba(20,92,67,.08);
+    --fg-border: rgba(20,92,67,.18);
+    --sage: #F4F7F5;
+    --text-muted-custom: #6C8E7F;
+    --badge-active-bg: rgba(20,92,67,.12);
+    --badge-active-txt: #145C43;
+    --badge-inactive-bg: rgba(108,142,127,.13);
+    --badge-inactive-txt: #4A6B5B;
+  }
+
+  /* ── card wrapper ── */
+  .emp-card {
+    background: #fff;
+    border: 1px solid var(--fg-border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(20,92,67,.07);
+  }
+  .emp-card__header {
+    background: var(--fg-light);
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--fg-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .emp-card__header-title {
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .emp-card__header-title svg { width:16px;height:16px;stroke:var(--fg); }
+  .emp-card__body { padding: 20px; }
+
+  /* ── field rows ── */
+  .info-row {
+    display: flex;
+    align-items: flex-start;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--fg-border);
+    gap: 12px;
+  }
+  .info-row:last-child { border-bottom: none; }
+  .info-label {
+    min-width: 155px;
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--text-muted-custom);
+    padding-top: 1px;
+  }
+  .info-value {
+    flex: 1;
+    font-size: .9rem;
+    color: #2D4A3E;
+    font-weight: 500;
+    word-break: break-word;
+  }
+
+  /* ── avatar header ── */
+  .emp-hero {
+    background: linear-gradient(135deg, var(--fg) 0%, var(--fg-mid) 100%);
+    border-radius: 14px 14px 0 0;
+    padding: 28px 24px 20px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    color: #fff;
+  }
+  .emp-hero__avatar {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.18);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.9rem; font-weight: 700; color: #fff;
+    flex-shrink: 0;
+    border: 3px solid rgba(255,255,255,.35);
+  }
+  .emp-hero__name { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+  .emp-hero__sub { font-size: .84rem; opacity: .78; margin-top: 4px; }
+
+  /* ── status badge ── */
+  .badge-status-active {
+    background: var(--badge-active-bg);
+    color: var(--badge-active-txt);
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+  .badge-status-inactive {
+    background: var(--badge-inactive-bg);
+    color: var(--badge-inactive-txt);
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+
+  /* ── action buttons inside hero ── */
+  .hero-actions .btn { font-size: .8rem; border-radius: 8px; padding: 6px 14px; }
+
+  /* ── contract card rows ── */
+  .contract-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr auto auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--fg-border);
+    font-size: .88rem;
+  }
+  .contract-row:last-child { border-bottom: none; }
+  .contract-row.header {
+    background: var(--fg-light);
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--fg);
+    padding: 10px 16px;
+  }
+  .contract-badge-actif {
+    background: rgba(20,92,67,.12);
+    color: #145C43;
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    display: inline-block;
+  }
+  .contract-badge-termine {
+    background: rgba(108,142,127,.14);
+    color: #4A6B5B;
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    display: inline-block;
+  }
+
+  /* ── doc table ── */
+  .doc-table { width: 100%; border-collapse: collapse; }
+  .doc-table th {
+    background: var(--fg-light);
+    color: var(--fg);
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    padding: 10px 16px;
+    border: none;
+  }
+  .doc-table td {
+    padding: 10px 16px;
+    font-size: .88rem;
+    color: #2D4A3E;
+    border-bottom: 1px solid var(--fg-border);
+  }
+  .doc-table tbody tr:last-child td { border-bottom: none; }
+
+  /* ── history table ── */
+  .hist-table { width:100%; border-collapse:collapse; }
+  .hist-table th {
+    background: var(--fg-light);
+    color: var(--fg);
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    padding: 10px 16px;
+    border: none;
+  }
+  .hist-table td {
+    padding: 9px 16px;
+    font-size: .84rem;
+    color: #2D4A3E;
+    border-bottom: 1px solid var(--fg-border);
+  }
+  .hist-table tbody tr:last-child td { border-bottom: none; }
+
+  /* ── action buttons ── */
+  .btn-green {
+    background: var(--fg);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: .82rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .18s;
+  }
+  .btn-green:hover { background: var(--fg-mid); color: #fff; }
+  .btn-green svg { width:15px;height:15px; }
+
+  .btn-outline-green {
+    background: transparent;
+    color: var(--fg);
+    border: 1.5px solid var(--fg-border);
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: .82rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all .18s;
+  }
+  .btn-outline-green:hover { background: var(--fg-light); color: var(--fg); border-color: var(--fg); }
+  .btn-outline-green svg { width:15px;height:15px; }
+
+  .btn-danger-soft {
+    background: rgba(220,53,69,.09);
+    color: #c0392b;
+    border: 1.5px solid rgba(220,53,69,.22);
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: .82rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all .18s;
+  }
+  .btn-danger-soft:hover { background: rgba(220,53,69,.16); color: #c0392b; }
+  .btn-danger-soft svg { width:15px;height:15px; }
+
+  .btn-warning-soft {
+    background: rgba(230,160,0,.1);
+    color: #9a6700;
+    border: 1.5px solid rgba(230,160,0,.25);
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: .82rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all .18s;
+  }
+  .btn-warning-soft:hover { background: rgba(230,160,0,.18); }
+  .btn-warning-soft svg { width:15px;height:15px; }
+</style>
+
+{# ── breadcrumb ──────────────────────────────────────────────────────────── #}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb" style="font-size:.82rem;">
+    <li class="breadcrumb-item"><a href="{% url 'organization:employee_list' %}" style="color:var(--fg);text-decoration:none;">Employés</a></li>
+    <li class="breadcrumb-item active" style="color:#6C8E7F;">{{ employee.full_name }}</li>
+  </ol>
+</nav>
+
+{# ── hero header ─────────────────────────────────────────────────────────── #}
+<div class="emp-card mb-4">
+  <div class="emp-hero">
+    <div class="emp-hero__avatar">{{ employee.first_name|first|upper }}{{ employee.last_name|first|upper }}</div>
+    <div class="flex-grow-1">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div class="emp-hero__name">{{ employee.full_name }}</div>
+        {% if employee.is_active %}
+          <span class="badge-status-active" style="background:rgba(255,255,255,.18);color:#fff;">Actif</span>
+        {% else %}
+          <span class="badge-status-inactive" style="background:rgba(255,255,255,.12);color:#ffe0e0;">Inactif</span>
+        {% endif %}
+      </div>
+      <div class="emp-hero__sub">{{ employee.job_title }}{% if employee.department %} · {{ employee.department }}{% endif %} · {{ employee.matricule }}</div>
+    </div>
+    {% if is_self %}
+    <div class="hero-actions d-flex gap-2 flex-wrap">
+      {% if employee.has_cv %}
+      <a class="btn btn-light d-inline-flex align-items-center gap-1.5" href="{{ employee.cv_url }}" target="_blank" title="Aperçu de mon CV">
+        <i data-lucide="file-text" style="width:14px;height:14px;"></i><span>Aperçu CV</span>
+      </a>
+      {% else %}
+      <button type="button" class="btn btn-light d-inline-flex align-items-center gap-1.5" disabled style="opacity:0.45; cursor:not-allowed;" title="Aucun CV disponible">
+        <i data-lucide="file-text" style="width:14px;height:14px;"></i><span>Aperçu CV</span>
+      </button>
+      {% endif %}
+      <a class="btn btn-light" href="{% url 'organization:my_profile_edit' %}">
+        <i data-lucide="pencil" style="width:14px;height:14px;" class="me-1"></i>Modifier mes infos
+      </a>
+    </div>
+    {% else %}
+    <div class="hero-actions d-flex gap-2 flex-wrap">
+      {% if employee.has_cv %}
+      <a class="btn btn-light d-inline-flex align-items-center gap-1.5" href="{{ employee.cv_url }}" target="_blank" title="Aperçu du CV de {{ employee.full_name }}">
+        <i data-lucide="file-text" style="width:14px;height:14px;"></i><span>Aperçu CV</span>
+      </a>
+      {% else %}
+      <button type="button" class="btn btn-light d-inline-flex align-items-center gap-1.5" disabled style="opacity:0.45; cursor:not-allowed;" title="Aucun CV disponible">
+        <i data-lucide="file-text" style="width:14px;height:14px;"></i><span>Aperçu CV</span>
+      </button>
+      {% endif %}
+      {% if is_rh %}
+      <a class="btn btn-light" href="{% url 'organization:employee_edit' employee.pk %}">
+        <i data-lucide="pencil" style="width:14px;height:14px;" class="me-1"></i>Modifier
+      </a>
       {% if employee.is_active %}
-      <form method="post" action="{% url 'organization:employee_deactivate' employee.pk %}" onsubmit="return confirm('Désactiver cet employé ?');">{% csrf_token %}
-        <button class="btn btn-outline-danger"><i class="bi bi-person-x me-1"></i>Désactiver</button>
+      <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deactivateModal">
+        <i data-lucide="user-x" style="width:14px;height:14px;" class="me-1"></i>Désactiver
+      </button>
+      {% else %}
+      <form method="post" action="{% url 'organization:employee_deactivate' employee.pk %}">{% csrf_token %}
+        <input type="hidden" name="_reactivate" value="1">
+        <button class="btn btn-success" type="submit">
+          <i data-lucide="user-check" style="width:14px;height:14px;" class="me-1"></i>Réactiver
+        </button>
       </form>
       {% endif %}
-    {% elif is_rh and is_self %}
-      <a class="btn btn-outline-primary" href="{% url 'organization:employee_edit' employee.pk %}"><i class="bi bi-pencil me-1"></i>Modifier ma fiche</a>
-    {% elif is_self %}
-      <a class="btn btn-outline-primary" href="{% url 'organization:my_profile_edit' %}"><i class="bi bi-pencil me-1"></i>Mettre à jour mes informations</a>
-    {% endif %}
-    {% if is_self %}
-      <a class="btn btn-outline-secondary" href="{% url 'password_change' %}"><i class="bi bi-key me-1"></i>Changer mon mot de passe</a>
+      {% endif %}
+      {% if can_reset_password %}
+      <button type="button" class="btn btn-warning text-dark fw-semibold d-inline-flex align-items-center gap-1"
+              data-bs-toggle="modal" data-bs-target="#resetPasswordModal"
+              title="Créer ou réinitialiser le mot de passe d'accès">
+        <i data-lucide="key-round" style="width:14px;height:14px;"></i><span>Réinitialiser mot de passe</span>
+      </button>
+      {% endif %}
+    </div>
     {% endif %}
   </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Informations</div>
-    <dl class="row mb-0 p-3">
-      <dt class="col-5">E-mail</dt><dd class="col-7">{{ employee.email|default:"—" }}</dd>
-      <dt class="col-5">Téléphone</dt><dd class="col-7">{{ employee.phone|default:"—" }}</dd>
-      <dt class="col-5">Adresse</dt><dd class="col-7">{{ employee.address|default:"—" }}</dd>
-      <dt class="col-5">Date de naissance</dt><dd class="col-7">{{ employee.birth_date|date:"d/m/Y"|default:"—" }}</dd>
-      <dt class="col-5">Compte (CIN)</dt><dd class="col-7">{{ employee.user.username|default:"—" }}</dd>
-      {% if is_self %}
-      <dt class="col-5">Mot de passe</dt>
-      <dd class="col-7">
-        <a class="btn btn-sm btn-outline-secondary" href="{% url 'password_change' %}">
-          <i class="bi bi-key me-1"></i>Changer mon mot de passe
+{# ── main grid ───────────────────────────────────────────────────────────── #}
+<div class="row g-4">
+
+  {# === Informations personnelles === #}
+  <div class="col-lg-6">
+    <div class="emp-card h-100">
+      <div class="emp-card__header">
+        <div class="emp-card__header-title">
+          <i data-lucide="user" style="width:16px;height:16px;"></i>
+          Informations personnelles
+        </div>
+      </div>
+      <div class="emp-card__body">
+        <div class="info-row">
+          <div class="info-label">Nom complet</div>
+          <div class="info-value fw-semibold">{{ employee.full_name }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">CIN</div>
+          <div class="info-value">{% if employee.user and employee.user.username %}{{ employee.user.username }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">ID / Matricule</div>
+          <div class="info-value">
+            <span style="font-family:monospace;background:var(--fg-light);color:var(--fg);padding:2px 8px;border-radius:6px;font-size:.82rem;">{{ employee.matricule }}</span>
+          </div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">E-mail</div>
+          <div class="info-value">
+            {% if employee.email %}
+              <a href="mailto:{{ employee.email }}" style="color:var(--fg);text-decoration:none;">{{ employee.email }}</a>
+            {% else %}—{% endif %}
+          </div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Date de naissance</div>
+          <div class="info-value">{{ employee.birth_date|date:"d/m/Y"|default:"—" }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Téléphone</div>
+          <div class="info-value">{{ employee.phone|default:"—" }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Adresse</div>
+          <div class="info-value" style="white-space:pre-line;">{{ employee.address|default:"—" }}</div>
+        </div>
+        {% if is_self %}
+        <div class="info-row">
+          <div class="info-label">Mot de passe</div>
+          <div class="info-value">
+            <a class="btn-outline-green" href="{% url 'password_change' %}">
+              <i data-lucide="key" style="width:14px;height:14px;"></i>Changer
+            </a>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# === Poste & Contrat === #}
+  <div class="col-lg-6">
+    <div class="emp-card h-100">
+      <div class="emp-card__header">
+        <div class="emp-card__header-title">
+          <i data-lucide="briefcase" style="width:16px;height:16px;"></i>
+          Poste &amp; Contrat
+        </div>
+      </div>
+      <div class="emp-card__body">
+        <div class="info-row">
+          <div class="info-label">Département</div>
+          <div class="info-value">
+            {% if employee.department %}
+              <a href="{% url 'organization:department_detail' employee.department.pk %}" style="color:var(--fg);font-weight:600;text-decoration:none;">
+                {{ employee.department }}
+              </a>
+            {% else %}—{% endif %}
+          </div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Manager</div>
+          <div class="info-value">
+            {% if employee.manager %}
+              <a href="{% url 'organization:employee_detail' employee.manager.pk %}" style="color:var(--fg);font-weight:600;text-decoration:none;">
+                {{ employee.manager.full_name }}
+              </a>
+            {% else %}—{% endif %}
+          </div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Poste</div>
+          <div class="info-value">{{ employee.job_title }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Date d'embauche</div>
+          <div class="info-value">{{ employee.hire_date|date:"d/m/Y" }}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Type de contrat</div>
+          <div class="info-value">
+            {% if employee.contract_type %}
+              {{ employee.get_contract_type_display }}
+            {% else %}
+              <span class="text-muted" style="font-style:italic;">Non défini</span>
+            {% endif %}
+          </div>
+        </div>
+        {% if is_rh %}
+        <div class="info-row">
+          <div class="info-label">Salaire de base</div>
+          <div class="info-value fw-semibold" style="color:var(--fg);">{{ employee.base_salary }} <span style="font-size:.8rem;font-weight:400;">DT</span></div>
+        </div>
+        {% endif %}
+        {% if employee.exit_date %}
+        <div class="info-row">
+          <div class="info-label">Date de sortie</div>
+          <div class="info-value" style="color:#c0392b;">{{ employee.exit_date|date:"d/m/Y" }}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# === Contrats (RH only) === #}
+  {% if is_rh %}
+  <div class="col-12">
+    <div class="emp-card">
+      <div class="emp-card__header">
+        <div class="emp-card__header-title">
+          <i data-lucide="file-text" style="width:16px;height:16px;"></i>
+          Contrats
+        </div>
+        <a class="btn-green" href="{% url 'organization:contract_create' employee.pk %}">
+          <i data-lucide="plus" style="width:14px;height:14px;"></i>Ajouter un contrat
         </a>
-      </dd>
+      </div>
+
+      {% if contracts %}
+      <div>
+        <div class="contract-row header">
+          <span>Type</span>
+          <span>Début</span>
+          <span>Fin</span>
+          <span>Salaire</span>
+          <span>Statut</span>
+          <span></span>
+        </div>
+        {% for c in contracts %}
+        <div class="contract-row">
+          <span style="font-weight:600;">{{ c.get_contract_type_display }}</span>
+          <span>{{ c.start_date|date:"d/m/Y" }}</span>
+          <span>
+            {% if c.end_date %}
+              {{ c.end_date|date:"d/m/Y" }}
+            {% else %}
+              <span style="color:var(--text-muted-custom);font-style:italic;">À définir</span>
+            {% endif %}
+          </span>
+          <span style="font-weight:600;">{{ c.salary }} DT</span>
+          <span>
+            {% if c.status == 'ACTIF' %}
+              <span class="contract-badge-actif">En cours</span>
+            {% else %}
+              <span class="contract-badge-termine">Terminé</span>
+            {% endif %}
+          </span>
+          <span class="d-flex gap-2">
+            <a class="btn-outline-green" style="padding:4px 10px;font-size:.75rem;" href="{% url 'organization:contract_edit' c.pk %}">
+              <i data-lucide="pencil" style="width:12px;height:12px;"></i>Modifier
+            </a>
+            {% if c.status == 'ACTIF' %}
+            <form method="post" action="{% url 'organization:contract_end_today' c.pk %}" onsubmit="return confirm('Clôturer ce contrat à la date d\'aujourd\'hui ?');">
+              {% csrf_token %}
+              <button type="submit" class="btn-warning-soft" style="padding:4px 10px;font-size:.75rem;border:none;">
+                <i data-lucide="flag" style="width:12px;height:12px;"></i>Terminer aujourd'hui
+              </button>
+            </form>
+            {% endif %}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="emp-card__body text-center py-4" style="color:var(--text-muted-custom);">
+        <i data-lucide="file-x" style="width:32px;height:32px;margin-bottom:8px;display:block;margin-left:auto;margin-right:auto;stroke:var(--text-muted-custom);"></i>
+        Aucun contrat enregistré.
+        <div class="mt-2">
+          <a class="btn-green" href="{% url 'organization:contract_create' employee.pk %}">
+            <i data-lucide="plus" style="width:14px;height:14px;"></i>Ajouter un contrat
+          </a>
+        </div>
+      </div>
       {% endif %}
-    </dl></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Poste</div>
-    <dl class="row mb-0 p-3">
-      <dt class="col-5">Département</dt><dd class="col-7">{{ employee.department|default:"—" }}</dd>
-      <dt class="col-5">Manager</dt><dd class="col-7">{% if employee.manager %}<a href="{% url 'organization:employee_detail' employee.manager.pk %}">{{ employee.manager.full_name }}</a>{% else %}—{% endif %}</dd>
-      <dt class="col-5">Date d'embauche</dt><dd class="col-7">{{ employee.hire_date|date:"d/m/Y" }}</dd>
-      <dt class="col-5">Type de contrat</dt><dd class="col-7">{{ employee.get_contract_type_display }}</dd>
-      {% if is_rh %}<dt class="col-5">Salaire de base</dt><dd class="col-7">{{ employee.base_salary }} DT</dd>{% endif %}
-      {% if employee.exit_date %}<dt class="col-5">Date de sortie</dt><dd class="col-7">{{ employee.exit_date|date:"d/m/Y" }}</dd>{% endif %}
-    </dl></div></div>
-
-  {% if is_rh %}
-  <div class="col-12"><div class="card"><div class="card-header d-flex justify-content-between align-items-center">Contrats
-    <a class="btn btn-sm btn-primary" href="{% url 'organization:contract_create' employee.pk %}"><i class="bi bi-plus-lg"></i> Ajouter</a></div>
-    <div class="table-responsive"><table class="table mb-0 align-middle">
-      <thead class="table-light"><tr><th>Type</th><th>Début</th><th>Fin</th><th>Salaire</th><th>Statut</th><th></th></tr></thead>
-      <tbody>{% for c in contracts %}
-        <tr><td>{{ c.get_contract_type_display }}</td><td>{{ c.start_date|date:"d/m/Y" }}</td><td>{{ c.end_date|date:"d/m/Y"|default:"—" }}</td><td>{{ c.salary }} DT</td><td>{{ c.get_status_display }}</td>
-        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'organization:contract_edit' c.pk %}">Modifier</a></td></tr>
-      {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Aucun contrat.</td></tr>{% endfor %}</tbody>
-    </table></div></div></div>
+    </div>
+  </div>
   {% endif %}
 
+  {# === Documents === #}
   {% if documents != None %}
-  <div class="col-12"><div class="card"><div class="card-header d-flex justify-content-between align-items-center">Documents
-    {% if is_rh %}<a class="btn btn-sm btn-primary" href="{% url 'organization:document_upload' employee.pk %}"><i class="bi bi-upload"></i> Ajouter</a>{% endif %}</div>
-    <div class="table-responsive"><table class="table mb-0 align-middle">
-      <thead class="table-light"><tr><th>Titre</th><th>Type</th><th>Ajouté le</th><th></th></tr></thead>
-      <tbody>{% for d in documents %}
-        <tr><td>{{ d.title }}</td><td>{{ d.get_doc_type_display }}</td><td>{{ d.uploaded_at|date:"d/m/Y" }}</td>
-        <td class="text-end d-flex gap-2 justify-content-end">
-          <a class="btn btn-sm btn-outline-primary" href="{% url 'organization:document_download' d.pk %}"><i class="bi bi-download"></i></a>
-          {% if is_rh %}<form method="post" action="{% url 'organization:document_delete' d.pk %}" onsubmit="return confirm('Supprimer ce document ?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" aria-label="Supprimer"><i class="bi bi-trash"></i></button></form>{% endif %}
-        </td></tr>
-      {% empty %}<tr><td colspan="4" class="text-center text-muted py-3">Aucun document.</td></tr>{% endfor %}</tbody>
-    </table></div></div></div>
+  <div class="col-12">
+    <div class="emp-card">
+      <div class="emp-card__header">
+        <div class="emp-card__header-title">
+          <i data-lucide="paperclip" style="width:16px;height:16px;"></i>
+          Documents
+        </div>
+        {% if is_rh %}
+        <button type="button" class="btn-green d-inline-flex align-items-center gap-1.5"
+                data-bs-toggle="modal" data-bs-target="#uploadDocumentModal">
+          <i data-lucide="upload" style="width:14px;height:14px;"></i>Ajouter un document
+        </button>
+        {% endif %}
+      </div>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th>Titre</th>
+            <th>Type</th>
+            <th>Ajouté le</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in documents %}
+          <tr>
+            <td style="font-weight:600;">{{ d.title }}</td>
+            <td>
+              <span class="badge" style="background:#F4F7F5;color:#145C43;border:1px solid #DCE5DF;font-size:0.74rem;">
+                {{ d.get_doc_type_display }}
+              </span>
+            </td>
+            <td>{{ d.uploaded_at|date:"d/m/Y" }}</td>
+            <td class="text-end">
+              <div class="d-flex gap-2 justify-content-end">
+                <a class="btn-outline-green" style="padding:4px 10px;font-size:.75rem;" href="{{ d.file.url }}" target="_blank" title="Aperçu du document">
+                  <i data-lucide="eye" style="width:12px;height:12px;"></i>Aperçu
+                </a>
+                <a class="btn-outline-green" style="padding:4px 10px;font-size:.75rem;" href="{% url 'organization:document_download' d.pk %}">
+                  <i data-lucide="download" style="width:12px;height:12px;"></i>Télécharger
+                </a>
+                {% if is_rh %}
+                <form method="post" action="{% url 'organization:document_delete' d.pk %}" onsubmit="return confirm('Supprimer ce document ?');">
+                  {% csrf_token %}
+                  <button class="btn-danger-soft" style="padding:4px 10px;font-size:.75rem;border:none;" aria-label="Supprimer">
+                    <i data-lucide="trash-2" style="width:12px;height:12px;"></i>
+                  </button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" class="text-center py-4" style="color:var(--text-muted-custom);">Aucun document.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
   {% endif %}
 
+  {# === Historique (RH only) === #}
   {% if is_rh %}
-  <div class="col-12"><div class="card"><div class="card-header">Historique des changements (poste, salaire…)</div>
-    <div class="table-responsive"><table class="table table-sm mb-0">
-      <thead class="table-light"><tr><th>Date</th><th>Par</th><th>Opération</th><th>Poste</th><th>Salaire</th></tr></thead>
-      <tbody>{% for h in history %}
-        <tr><td>{{ h.history_date|date:"d/m/Y H:i" }}</td><td>{{ h.history_user|default:"—" }}</td>
-        <td>{% if h.history_type == "+" %}Création{% elif h.history_type == "~" %}Modification{% else %}Suppression{% endif %}</td>
-        <td>{{ h.job_title }}</td><td>{{ h.base_salary }} DT</td></tr>
-      {% endfor %}</tbody>
-    </table></div></div></div>
+  <div class="col-12">
+    <div class="emp-card">
+      <div class="emp-card__header">
+        <div class="emp-card__header-title">
+          <i data-lucide="history" style="width:16px;height:16px;"></i>
+          Historique des modifications
+        </div>
+      </div>
+      {% if history %}
+      <table class="hist-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Par</th>
+            <th>Opération</th>
+            <th>Poste</th>
+            <th>Salaire</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in history %}
+          <tr>
+            <td>{{ h.history_date|date:"d/m/Y H:i" }}</td>
+            <td>{{ h.history_user|default:"—" }}</td>
+            <td>
+              {% if h.history_type == "+" %}Création
+              {% elif h.history_type == "~" %}Modification
+              {% else %}Suppression{% endif %}
+            </td>
+            <td>{{ h.job_title }}</td>
+            <td>{{ h.base_salary }} DT</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="emp-card__body text-center py-3" style="color:var(--text-muted-custom);">Aucun historique disponible.</div>
+      {% endif %}
+    </div>
+  </div>
   {% endif %}
+
+</div>{# /row #}
+
+{# ══════════════════ MODALS ══════════════════ #}
+
+{# ── Désactiver modal ── #}
+{% if is_rh and not is_self and employee.is_active %}
+<div class="modal fade" id="deactivateModal" tabindex="-1" aria-labelledby="deactivateModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:14px;border:1px solid rgba(220,53,69,.22);overflow:hidden;">
+      <div class="modal-header" style="background:rgba(220,53,69,.07);border-bottom:1px solid rgba(220,53,69,.15);">
+        <div class="d-flex align-items-center gap-2">
+          <i data-lucide="user-x" style="width:18px;height:18px;stroke:#c0392b;"></i>
+          <h6 class="modal-title fw-bold mb-0" id="deactivateModalLabel" style="color:#c0392b;">Désactiver l'employé</h6>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body py-4">
+        <p style="color:#2D4A3E;margin:0;">
+          Êtes-vous sûr de vouloir désactiver <strong>{{ employee.full_name }}</strong> ?<br>
+          <span class="text-muted" style="font-size:.85rem;">L'employé ne pourra plus se connecter et sa date de sortie sera enregistrée.</span>
+        </p>
+      </div>
+      <div class="modal-footer" style="border-top:1px solid rgba(220,53,69,.12);background:rgba(220,53,69,.04);">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+        <form method="post" action="{% url 'organization:employee_deactivate' employee.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">
+            <i data-lucide="user-x" style="width:14px;height:14px;" class="me-1"></i>Confirmer la désactivation
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
 </div>
+{% endif %}
+
+{% if can_reset_password and not is_self %}
+<div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:460px;">
+    <div class="modal-content" style="border-radius:14px;border:1px solid #DCE5DF;overflow:hidden;">
+      <div class="modal-header" style="background:rgba(20,92,67,0.08);border-bottom:1px solid #E2E8E4;">
+        <div class="d-flex align-items-center gap-2">
+          <i data-lucide="key-round" style="width:18px;height:18px;stroke:#145C43;"></i>
+          <h6 class="modal-title fw-bold mb-0" id="resetPasswordModalLabel" style="color:#145C43;">Réinitialiser son mot de passe</h6>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+      </div>
+      <form method="post" action="{% url 'organization:employee_reset_password' employee.pk %}">
+        {% csrf_token %}
+        <div class="modal-body p-4">
+          <div class="p-2.5 rounded-3 mb-3" style="background:#F4F7F5;border:1px solid #DCE5DF;">
+            <div class="small text-muted">Identifiant de connexion (ID / Matricule)</div>
+            <div class="fw-bold font-monospace" style="color:#145C43;">
+              {% if employee.user %}{{ employee.user.username }}{% else %}{{ employee.matricule }}{% endif %}
+            </div>
+          </div>
+          <label for="customPasswordInput" class="form-label fw-semibold small" style="color:#2D4A3E;">
+            Mot de passe à attribuer (optionnel)
+          </label>
+          <input type="text" name="custom_password" id="customPasswordInput" class="form-control"
+                 placeholder="Laissez vide pour générer un mot de passe temporaire"
+                 autocomplete="off" style="border-radius:8px;border-color:#D1DDD6;">
+          <div class="form-text small text-muted mt-2">
+            L'employé pourra se connecter avec son ID (<strong>{{ employee.matricule }}</strong>) et ce mot de passe.
+          </div>
+        </div>
+        <div class="modal-footer" style="border-top:1px solid #E2E8E4;background:#F8FAF9;">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Annuler</button>
+          <button type="submit" class="btn btn-sm text-white fw-semibold" style="background-color:#145C43;border-color:#145C43;">
+            <i data-lucide="check" style="width:14px;height:14px;" class="me-1"></i>Valider
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if is_rh %}
+{% include "organization/_modal_add_document.html" %}
+{% endif %}
+
+<script>
+  // Lucide icons init (already done in base.html but re-trigger for dynamic content)
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+</script>
 {% endblock %}

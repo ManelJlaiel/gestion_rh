@@ -1,142 +1,262 @@
 {% extends "base.html" %}
 {% block title %}Congés{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+
+<style>
+  .leaves-filter-control {
+    height: 36px;
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6;
+    background-color: #ffffff;
+    font-size: 0.82rem;
+    color: #2D4A3E;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .leaves-filter-control:hover {
+    border-color: #145C43;
+  }
+  .leaves-filter-control:focus,
+  .leaves-input-wrapper:focus-within .leaves-filter-control {
+    border-color: #145C43 !important;
+    box-shadow: 0 0 0 2.5px rgba(20, 92, 67, 0.14) !important;
+    outline: none !important;
+  }
+  .leaves-table {
+    --bs-table-bg: transparent;
+  }
+  .leaves-table thead,
+  .leaves-table thead tr,
+  .leaves-table thead th {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .leaves-table tbody tr.leaves-row {
+    background-color: rgba(20, 92, 67, 0.035);
+    transition: background-color 0.15s ease;
+  }
+  .leaves-table tbody tr.leaves-row:hover {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .leaves-table tbody tr td {
+    border-bottom: 1px solid rgba(20, 92, 67, 0.08);
+  }
+</style>
+
+<!-- En-tête de page -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
   <div>
-    <h1 class="h3 mb-1">Gestion des congés</h1>
-    <div class="text-muted">{{ counts.total }} demande{{ counts.total|pluralize }} au total</div>
+    <h1 class="h3 mb-1">Gestion des Congés</h1>
+    <div class="text-muted small">{{ counts.total }} demande{{ counts.total|pluralize }} au total</div>
   </div>
-  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newLeaveModal">
-    <i class="bi bi-plus-lg me-1"></i>Enregistrer un congé
-  </button>
-</div>
-
-<!-- Stat Cards -->
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-body py-3">
-        <div class="text-muted small">Total demandes</div>
-        <div class="fs-4 fw-bold text-dark">{{ counts.total }}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100 border-start border-warning border-4">
-      <div class="card-body py-3">
-        <div class="text-muted small">En attente</div>
-        <div class="fs-4 fw-bold text-warning">{{ counts.pending }}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100 border-start border-success border-4">
-      <div class="card-body py-3">
-        <div class="text-muted small">Approuvés</div>
-        <div class="fs-4 fw-bold text-success">{{ counts.approved }}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100 border-start border-danger border-4">
-      <div class="card-body py-3">
-        <div class="text-muted small">Refusés</div>
-        <div class="fs-4 fw-bold text-danger">{{ counts.rejected }}</div>
-      </div>
-    </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm text-white"
+            data-bs-toggle="modal" data-bs-target="#addLeaveModalLeaves"
+            style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
+      <i data-lucide="plus-circle" style="width:16px;height:16px;stroke:#fff;"></i>Ajouter congé
+    </button>
   </div>
 </div>
 
-<!-- Filter Bar -->
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md-5">
-    <div class="input-group">
-      <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
-      <input class="form-control" name="q" value="{{ q }}" placeholder="Rechercher employé, matricule, motif...">
+<!-- Cartes Statistiques — Style horizontal White Sage (même design que pointage) -->
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <!-- Total demandes -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #174D3B, #0d3125); box-shadow: 0 2px 6px rgba(23, 77, 59, 0.3);">
+          <i data-lucide="calendar" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-leaves-total" class="fs-4 fw-bold text-dark lh-1">{{ counts.total }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Total</span>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="col-6 col-md-2">
-    <select class="form-select" name="status">
-      <option value="">Tous les statuts</option>
-      {% for value, label in statuses %}
-      <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="col-6 col-md-3">
-    <select class="form-select" name="type">
-      <option value="">Tous les types</option>
-      {% for t in leave_types %}
-      <option value="{{ t.pk }}" {% if selected_type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="col-6 col-md-1 d-grid">
-    <button class="btn btn-outline-primary"><i class="bi bi-funnel"></i></button>
-  </div>
-  {% if q or selected_status or selected_type %}
-  <div class="col-6 col-md-1 d-grid">
-    <a class="btn btn-outline-secondary" href="{% url 'leaves:leave_list' %}"><i class="bi bi-x-circle"></i></a>
-  </div>
-  {% endif %}
-</form>
 
-<!-- Table -->
-<div class="card">
+  <!-- En attente -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);">
+          <i data-lucide="clock" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-leaves-pending" class="fs-4 fw-bold text-dark lh-1">{{ counts.pending }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">En attente</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approuvés -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);">
+          <i data-lucide="check" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-leaves-approved" class="fs-4 fw-bold text-dark lh-1">{{ counts.approved }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Approuvés</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Refusés -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color: #F4F7F5; border: 1px solid #DCE5DF !important; border-radius: 8px !important; padding: 16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #ef4444, #dc2626); box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);">
+          <i data-lucide="x" style="width: 20px; height: 20px; stroke: #ffffff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span id="stat-leaves-rejected" class="fs-4 fw-bold text-dark lh-1">{{ counts.rejected }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Refusés</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tableau principal avec filtres dans l'en-tête de section (identique au pointage) -->
+<div class="card shadow-sm border mb-4" style="border-color: #E2E8E4 !important; border-radius: 8px; overflow: hidden;">
+  <div class="card-header py-3 px-3" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4; border-radius: 8px 8px 0 0;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <!-- Titre de la section avec badge du nombre de demandes -->
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1.15rem;">
+          <i data-lucide="calendar-range" style="width:20px;height:20px;stroke:#145C43;"></i>Demandes de Congé
+        </h5>
+        <span id="leaves-count-badge" class="badge bg-white text-secondary border px-2.5 py-1 fw-semibold small shadow-sm" style="border-radius: 6px; border-color: #DDE5E0 !important;">
+          {{ counts.total }} demande{{ counts.total|pluralize }}
+        </span>
+      </div>
+
+      <!-- Filtres intégrés -->
+      <form method="get" class="d-flex align-items-center flex-wrap ms-auto mb-0" style="gap: 10px;">
+        <!-- Recherche instantanée -->
+        <div class="leaves-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="search" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <input type="text" id="leaves-search-input" name="q" value="{{ q }}" placeholder="Recherche dynamique…" autocomplete="off" class="form-control form-control-sm leaves-filter-control" style="width: 210px; padding-left: 30px;">
+        </div>
+
+        <!-- Filtre Statut -->
+        <div class="leaves-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="activity" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="status" class="form-select form-select-sm leaves-filter-control" style="width: 155px; padding-left: 30px;" onchange="this.form.submit()">
+            <option value="">Tous les statuts</option>
+            {% for value, label in statuses %}
+            <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Filtre Type -->
+        <div class="leaves-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="layers" class="position-absolute text-muted" style="width: 14px; height: 14px; stroke: #5A7366; left: 10px; z-index: 2; pointer-events: none;"></i>
+          <select name="type" class="form-select form-select-sm leaves-filter-control" style="width: 165px; padding-left: 30px;" onchange="this.form.submit()">
+            <option value="">Tous les types</option>
+            {% for t in leave_types %}
+            <option value="{{ t.pk }}" {% if selected_type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        {% if q or selected_status or selected_type %}
+        <a href="{% url 'leaves:leave_list' %}" class="btn btn-sm leaves-filter-control d-inline-flex align-items-center gap-1 px-2.5" title="Réinitialiser les filtres" style="color: #6C8E7F;">
+          <i data-lucide="x" style="width: 14px; height: 14px; stroke: #6C8E7F;"></i>Effacer
+        </a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
   <div class="table-responsive">
-    <table class="table table-hover mb-0 align-middle">
-      <thead class="table-light">
-        <tr>
-          <th>Employé</th>
-          <th>Type de congé</th>
-          <th>Période</th>
-          <th>Durée</th>
-          <th>Motif</th>
-          <th>Statut</th>
-          <th class="text-end">Actions</th>
+    <table class="table table-hover mb-0 align-middle leaves-table">
+      <thead>
+        <tr style="border-bottom: 1px solid rgba(20, 92, 67, 0.12);">
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">EMPLOYÉ</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">TYPE DE CONGÉ</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">PÉRIODE</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">DURÉE</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">MOTIF</th>
+          <th style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">STATUT</th>
+          <th class="text-end" style="font-size: 0.75rem; font-weight: 700; color: #145C43; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 16px; border: none;">ACTIONS</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="leaves-table-body">
         {% for l in page %}
-        <tr>
-          <td>
-            <a href="{% url 'organization:employee_detail' l.employee.pk %}" class="fw-semibold text-decoration-none">
+        <tr class="leaves-row"
+            data-name="{{ l.employee.full_name|lower }}"
+            data-matricule="{{ l.employee.matricule|default:''|lower }}"
+            data-department="{{ l.employee.department|default:''|lower }}"
+            data-type="{{ l.leave_type.name|lower }}"
+            data-reason="{{ l.reason|default:''|lower }}"
+            data-status="{{ l.status }}">
+          <td style="padding: 12px 16px;">
+            <a href="{% url 'organization:employee_detail' l.employee.pk %}" class="fw-semibold text-decoration-none" style="color: #145C43;">
               {{ l.employee.full_name }}
             </a>
-            <small class="text-muted d-block">{{ l.employee.matricule }} · {{ l.employee.department|default:"—" }}</small>
+            <small class="d-block" style="color: #7A988B; font-size: 0.76rem;">{{ l.employee.department|default:"—" }}</small>
           </td>
-          <td>
-            <span class="badge text-bg-light border text-dark">{{ l.leave_type.name }}</span>
+          <td style="padding: 12px 16px;">
+            <span class="badge" style="background-color: rgba(20, 92, 67, 0.08); color: #145C43; border: 1px solid rgba(20, 92, 67, 0.16); border-radius: 6px; padding: 4px 8px; font-size: 0.78rem; font-weight: 600;">
+              {{ l.leave_type.name }}
+            </span>
           </td>
-          <td>
-            <div>Du <strong>{{ l.start_date|date:"d/m/Y" }}</strong></div>
-            <small class="text-muted">Au {{ l.end_date|date:"d/m/Y" }}</small>
+          <td style="padding: 12px 16px;">
+            <div class="fw-semibold text-dark" style="font-size: 0.84rem;">{{ l.start_date|date:"d/m/Y" }}</div>
+            <small class="text-muted" style="font-size: 0.76rem;">au {{ l.end_date|date:"d/m/Y" }}</small>
           </td>
-          <td>
-            <span class="badge bg-secondary bg-opacity-25 text-dark fs-6">{{ l.days_count }} j</span>
+          <td style="padding: 12px 16px;">
+            <span class="badge" style="background-color: #EBF4F0; color: #145C43; border: 1px solid #D2E4DA; border-radius: 6px; padding: 4px 9px; font-size: 0.78rem; font-weight: 600;">
+              {{ l.days_count }} jour{{ l.days_count|pluralize }}
+            </span>
           </td>
-          <td>
-            <span class="text-muted">{{ l.reason|default:"—"|truncatechars:35 }}</span>
+          <td style="padding: 12px 16px;">
+            <span class="text-muted" style="font-size: 0.82rem;">{{ l.reason|default:"—"|truncatechars:35 }}</span>
           </td>
-          <td>
+          <td style="padding: 12px 16px;">
             {% if l.status == "APPROVED" %}
-              <span class="badge text-bg-success">Approuvé</span>
+              <span class="badge" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 6px; padding: 4px 10px; font-size: 0.76rem; font-weight: 600;">Approuvé</span>
             {% elif l.status == "PENDING" %}
-              <span class="badge text-bg-warning">En attente</span>
+              <span class="badge" style="background-color: #FFF8E1; color: #B78103; border: 1px solid #FFE082; border-radius: 6px; padding: 4px 10px; font-size: 0.76rem; font-weight: 600;">En attente</span>
             {% elif l.status == "REJECTED" %}
-              <span class="badge text-bg-danger">Refusé</span>
+              <span class="badge" style="background-color: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 6px; padding: 4px 10px; font-size: 0.76rem; font-weight: 600;">Refusé</span>
             {% else %}
-              <span class="badge text-bg-secondary">{{ l.get_status_display }}</span>
+              <span class="badge bg-light text-secondary border" style="border-radius: 6px; padding: 4px 10px; font-size: 0.76rem; font-weight: 600;">{{ l.get_status_display }}</span>
             {% endif %}
           </td>
-          <td class="text-end text-nowrap">
+          <td class="text-end text-nowrap" style="padding: 12px 16px;">
             {% if l.status == "PENDING" %}
-            <form method="post" action="{% url 'leaves:leave_approve' l.pk %}" class="d-inline">{% csrf_token %}
-              <button class="btn btn-sm btn-outline-success" title="Approuver"><i class="bi bi-check-lg"></i></button>
-            </form>
-            <form method="post" action="{% url 'leaves:leave_reject' l.pk %}" class="d-inline" onsubmit="return confirm('Refuser cette demande de congé ?');">{% csrf_token %}
-              <button class="btn btn-sm btn-outline-danger" title="Refuser"><i class="bi bi-x-lg"></i></button>
-            </form>
+            <div class="d-inline-flex gap-1.5 align-items-center">
+              <form method="post" action="{% url 'leaves:leave_approve' l.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm d-inline-flex align-items-center justify-content-center"
+                        style="width: 30px; height: 30px; background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 6px;"
+                        title="Approuver">
+                  <i data-lucide="check" style="width: 15px; height: 15px; stroke: #1B5E20; stroke-width: 2.2;"></i>
+                </button>
+              </form>
+              <form method="post" action="{% url 'leaves:leave_reject' l.pk %}" class="d-inline" onsubmit="return confirm('Refuser cette demande de congé ?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm d-inline-flex align-items-center justify-content-center"
+                        style="width: 30px; height: 30px; background-color: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 6px;"
+                        title="Refuser">
+                  <i data-lucide="x" style="width: 15px; height: 15px; stroke: #C62828; stroke-width: 2.2;"></i>
+                </button>
+              </form>
+            </div>
             {% else %}
               <span class="text-muted small">—</span>
             {% endif %}
@@ -144,65 +264,269 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="7" class="text-center text-muted py-4">Aucune demande de congé trouvée.</td>
+          <td colspan="7" class="text-center text-muted py-5" style="background-color: rgba(20, 92, 67, 0.02);">
+            <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+              <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(20, 92, 67, 0.08);">
+                <i data-lucide="inbox" style="width: 22px; height: 22px; stroke: #145C43;"></i>
+              </div>
+              <div class="fw-medium text-dark" style="font-size: 0.9rem;">Aucune demande de congé trouvée</div>
+              <div class="small text-muted">Essayez de modifier vos filtres ou de créer une nouvelle demande.</div>
+            </div>
+          </td>
         </tr>
         {% endfor %}
+        <tr id="leaves-no-results" style="display: none;">
+          <td colspan="7" class="text-center text-muted py-5" style="background-color: rgba(20, 92, 67, 0.02);">
+            <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+              <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; background: rgba(20, 92, 67, 0.08);">
+                <i data-lucide="search-x" style="width: 22px; height: 22px; stroke: #145C43;"></i>
+              </div>
+              <div class="fw-medium text-dark" style="font-size: 0.9rem;">Aucun résultat correspondant</div>
+              <div class="small text-muted">Aucune demande de congé ne correspond à votre recherche.</div>
+            </div>
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
 </div>
+
 {% include "administration/_pagination.html" %}
 
-<!-- Modal : Enregistrer un congé -->
-<div class="modal fade" id="newLeaveModal" tabindex="-1" aria-labelledby="newLeaveModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <form method="post" action="{% url 'leaves:leave_create' %}">
+<!-- Modal Ajouter un Congé (redesigned) -->
+<div class="modal fade" id="addLeaveModalLeaves" tabindex="-1" aria-labelledby="addLeaveModalLeavesLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 490px;">
+    <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+      <form method="post" action="{% url 'attendance:add_leave' %}" enctype="multipart/form-data">
         {% csrf_token %}
-        <div class="modal-header">
-          <h5 class="modal-title" id="newLeaveModalLabel"><i class="bi bi-calendar-plus me-2 text-primary"></i>Enregistrer un congé</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+
+        <!-- En-tête épuré -->
+        <div class="d-flex align-items-center justify-content-between px-4 pt-3 pb-2 border-bottom" style="border-color: #EEF4F0 !important;">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-2 d-flex align-items-center justify-content-center"
+                 style="width: 30px; height: 30px; background: rgba(20, 92, 67, 0.1); color: #145C43;">
+              <i data-lucide="calendar-plus" style="width: 17px; height: 17px; stroke: #145C43;"></i>
+            </div>
+            <h6 class="fw-bold mb-0" id="addLeaveModalLeavesLabel" style="color: #145C43; font-size: 1.02rem; letter-spacing: -0.01em;">Ajouter un congé</h6>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer" style="font-size: 0.78rem; opacity: 0.65;"></button>
         </div>
-        <div class="modal-body">
+
+        <div class="modal-body px-4 pt-3 pb-3">
+
+          <!-- ① Employé connecté -->
+          <div class="rounded-3 px-3 py-2.5 mb-3 d-flex align-items-center gap-3"
+               style="background-color: #F5F9F6; border: 1px solid #E1EDE6;">
+            <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                 style="width: 36px; height: 36px; background: #145C43; box-shadow: 0 2px 4px rgba(20, 92, 67, 0.2);">
+              <i data-lucide="user-check" style="width: 17px; height: 17px; stroke: #fff;"></i>
+            </div>
+            <div class="flex-grow-1 overflow-hidden">
+              <div style="font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #709382;">Employé connecté</div>
+              <div class="fw-semibold text-dark text-truncate" style="font-size: 0.9rem;">
+                {{ my_employee.full_name|default:user.get_full_name|default:user.username }}
+              </div>
+            </div>
+            {% if my_employee.matricule %}
+            <span class="badge fw-semibold" style="background-color: #ffffff; color: #145C43; border: 1px solid #D0E1D7; border-radius: 6px; font-size: 0.74rem; padding: 4px 8px; white-space: nowrap;">
+              {{ my_employee.matricule }}
+            </span>
+            {% endif %}
+            <input type="hidden" name="employee_id" value="{% if my_employee %}{{ my_employee.id }}{% else %}{{ employees.0.pk }}{% endif %}">
+          </div>
+
+          <!-- Section Détails -->
+          <div class="d-flex align-items-center gap-2 mb-2.5" style="color: #6C8E7F; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+            <span>Détails du congé</span>
+            <div style="flex: 1; height: 1px; background: #EDF3EF;"></div>
+          </div>
+
+          <!-- ② Type de congé -->
           <div class="mb-3">
-            <label class="form-label fw-semibold">Employé</label>
-            <select class="form-select" name="employee_id" required>
-              <option value="">Sélectionner un employé...</option>
-              {% for e in employees %}
-              <option value="{{ e.pk }}">{{ e.last_name }} {{ e.first_name }} ({{ e.matricule }})</option>
+            <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+              Type de congé <span class="text-danger">*</span>
+            </label>
+            <select name="leave_type_id" class="form-select form-select-sm" required
+                    style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; color: #2B4639; background-color: #FAFBFB; padding: 0 12px;">
+              {% for lt in leave_types %}
+              <option value="{{ lt.id }}">{{ lt.name }} — {{ lt.annual_days }} j/an</option>
               {% endfor %}
             </select>
           </div>
-          <div class="mb-3">
-            <label class="form-label fw-semibold">Type de congé</label>
-            <select class="form-select" name="leave_type_id" required>
-              {% for t in leave_types %}
-              <option value="{{ t.pk }}">{{ t.name }} {% if t.annual_days %}({{ t.annual_days }} j/an){% endif %}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="row g-2 mb-3">
+
+          <!-- ③ Période -->
+          <div class="row g-2 mb-2">
             <div class="col-6">
-              <label class="form-label fw-semibold">Date de début</label>
-              <input type="date" class="form-control" name="start_date" required>
+              <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+                Date début <span class="text-danger">*</span>
+              </label>
+              <input type="date" name="start_date" id="lvStartDateL" class="form-control form-control-sm" required
+                     style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; background-color: #FAFBFB; padding: 0 12px;">
             </div>
             <div class="col-6">
-              <label class="form-label fw-semibold">Date de fin</label>
-              <input type="date" class="form-control" name="end_date" required>
+              <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+                Date fin <span class="text-danger">*</span>
+              </label>
+              <input type="date" name="end_date" id="lvEndDateL" class="form-control form-control-sm" required
+                     style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; background-color: #FAFBFB; padding: 0 12px;">
             </div>
           </div>
+
+          <!-- Durée calculée -->
           <div class="mb-3">
-            <label class="form-label fw-semibold">Motif (facultatif)</label>
-            <textarea class="form-control" name="reason" rows="2" placeholder="Ex. : Congé annuel, convenance personnelle..."></textarea>
+            <span class="d-inline-flex align-items-center gap-1.5" id="lvDurationHintL"
+                  style="background-color: #EBF4F0; color: #145C43; border: 1px solid #CFE2D7; border-radius: 6px; padding: 4px 11px; font-size: 0.76rem; font-weight: 600;">
+              <i data-lucide="calendar-range" style="width:13px;height:13px;stroke:#145C43;"></i>Durée calculée : 1 jour
+            </span>
           </div>
+
+          <!-- Section Pièces & Motif -->
+          <div class="d-flex align-items-center gap-2 mb-2.5" style="color: #6C8E7F; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+            <span>Pièces & Motif</span>
+            <div style="flex: 1; height: 1px; background: #EDF3EF;"></div>
+          </div>
+
+          <!-- ④ Document justificatif -->
+          <div class="mb-3">
+            <label class="form-label mb-1 d-flex align-items-center justify-content-between" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+              <span class="d-flex align-items-center gap-1.5">
+                <i data-lucide="paperclip" style="width:13px;height:13px;stroke:#145C43;"></i>Justificatif
+              </span>
+              <span class="text-muted fw-normal" style="font-size: 0.72rem;">Facultatif</span>
+            </label>
+            <input type="file" name="justificatif" class="form-control form-control-sm" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                   style="border-radius: 8px; border: 1px dashed #B8CEC1; background-color: #FAFBFB; font-size: 0.82rem; padding: 7px 10px; color: #435E51;">
+            <div class="mt-1" style="font-size: 0.69rem; color: #7E9B8D;">PDF, PNG, JPG, DOC ou DOCX</div>
+          </div>
+
+          <!-- ⑤ Motif -->
+          <div class="mb-1">
+            <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">Motif / Observation</label>
+            <textarea name="reason" rows="2" class="form-control form-control-sm"
+                      placeholder="Commentaire ou précision facultative…"
+                      style="border-radius: 8px; border: 1px solid #D2E0D8; background-color: #FAFBFB; font-size: 0.84rem; resize: none; padding: 8px 12px;"></textarea>
+          </div>
+
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-          <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Enregistrer</button>
+
+        <!-- Footer -->
+        <div class="modal-footer border-0 px-4 py-2.5 d-flex justify-content-end gap-2"
+             style="background-color: #F8FAF9; border-top: 1px solid #EEF4F0 !important;">
+          <button type="button" class="btn btn-sm px-3 py-1.5 fw-medium"
+                  data-bs-dismiss="modal"
+                  style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff; font-size: 0.83rem;">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn-sm d-inline-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold text-white"
+                  style="background-color: #145C43; border: none; border-radius: 8px; font-size: 0.83rem; box-shadow: 0 2px 5px rgba(20, 92, 67, 0.25);">
+            <i data-lucide="check" style="width:14px;height:14px;stroke:#fff;"></i>Enregistrer
+          </button>
         </div>
+
       </form>
     </div>
   </div>
 </div>
+
+<script>
+  // Init Lucide icons for this modal
+  if (typeof lucide !== "undefined") lucide.createIcons();
+
+  // Duration calculator
+  (function () {
+    const s = document.getElementById("lvStartDateL");
+    const e = document.getElementById("lvEndDateL");
+    const hint = document.getElementById("lvDurationHintL");
+    function update() {
+      if (!s.value || !e.value) return;
+      const days = Math.max(1, Math.round((new Date(e.value) - new Date(s.value)) / 86400000) + 1);
+      hint.innerHTML = '<i data-lucide="calendar-range" style="width:13px;height:13px;stroke:#145C43;display:inline-block;vertical-align:middle;margin-right:4px;"></i>Durée calculée : ' + days + ' jour' + (days > 1 ? 's' : '');
+      if (typeof lucide !== "undefined") lucide.createIcons();
+    }
+    s.addEventListener("change", update);
+    e.addEventListener("change", update);
+  })();
+
+  // Instant dynamic search in leaves table
+  (function () {
+    const searchInput = document.getElementById("leaves-search-input");
+    if (!searchInput) return;
+
+    const rows = document.querySelectorAll("#leaves-table-body tr.leaves-row");
+    const noResultsRow = document.getElementById("leaves-no-results");
+    const statTotal = document.getElementById("stat-leaves-total");
+    const statPending = document.getElementById("stat-leaves-pending");
+    const statApproved = document.getElementById("stat-leaves-approved");
+    const statRejected = document.getElementById("stat-leaves-rejected");
+    const badgeTotal = document.getElementById("leaves-count-badge");
+
+    const baseStats = {
+      total: statTotal ? parseInt(statTotal.textContent.trim()) || 0 : 0,
+      pending: statPending ? parseInt(statPending.textContent.trim()) || 0 : 0,
+      approved: statApproved ? parseInt(statApproved.textContent.trim()) || 0 : 0,
+      rejected: statRejected ? parseInt(statRejected.textContent.trim()) || 0 : 0,
+    };
+
+    function filterLeaves() {
+      const q = searchInput.value.toLowerCase().trim();
+      let visible = 0;
+      let pending = 0;
+      let approved = 0;
+      let rejected = 0;
+
+      rows.forEach(function (row) {
+        const name = row.getAttribute("data-name") || "";
+        const matricule = row.getAttribute("data-matricule") || "";
+        const dept = row.getAttribute("data-department") || "";
+        const type = row.getAttribute("data-type") || "";
+        const reason = row.getAttribute("data-reason") || "";
+        const text = (row.innerText || "").toLowerCase();
+
+        const match = !q ||
+          name.includes(q) ||
+          matricule.includes(q) ||
+          dept.includes(q) ||
+          type.includes(q) ||
+          reason.includes(q) ||
+          text.includes(q);
+
+        row.style.display = match ? "" : "none";
+
+        if (match) {
+          visible++;
+          const st = row.getAttribute("data-status");
+          if (st === "PENDING") pending++;
+          else if (st === "APPROVED") approved++;
+          else if (st === "REJECTED") rejected++;
+        }
+      });
+
+      if (noResultsRow) {
+        noResultsRow.style.display = (visible === 0 && rows.length > 0) ? "" : "none";
+      }
+
+      if (q === "") {
+        if (statTotal) statTotal.textContent = baseStats.total;
+        if (statPending) statPending.textContent = baseStats.pending;
+        if (statApproved) statApproved.textContent = baseStats.approved;
+        if (statRejected) statRejected.textContent = baseStats.rejected;
+        if (badgeTotal) badgeTotal.textContent = baseStats.total + (baseStats.total > 1 ? " demandes" : " demande");
+      } else {
+        if (statTotal) statTotal.textContent = visible;
+        if (statPending) statPending.textContent = pending;
+        if (statApproved) statApproved.textContent = approved;
+        if (statRejected) statRejected.textContent = rejected;
+        if (badgeTotal) badgeTotal.textContent = visible + (visible > 1 ? " demandes" : " demande");
+      }
+    }
+
+    searchInput.addEventListener("input", filterLeaves);
+
+    // Filter on initial load if query parameter exists
+    if (searchInput.value.trim() !== "") {
+      filterLeaves();
+    }
+  })();
+</script>
 {% endblock %}
 

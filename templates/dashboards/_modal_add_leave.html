@@ -1,0 +1,161 @@
+<!-- Modal Ajouter un Congé -->
+<div class="modal fade" id="addLeaveModal" tabindex="-1" aria-labelledby="addLeaveLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 490px;">
+    <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden; background-color: #ffffff;">
+      <form method="post" action="{% url 'attendance:add_leave' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+
+        <!-- En-tête épuré -->
+        <div class="d-flex align-items-center justify-content-between px-4 pt-3 pb-2 border-bottom" style="border-color: #EEF4F0 !important;">
+          <div class="d-flex align-items-center gap-2">
+            <div class="rounded-2 d-flex align-items-center justify-content-center"
+                 style="width: 30px; height: 30px; background: rgba(20, 92, 67, 0.1); color: #145C43;">
+              <i data-lucide="calendar-plus" style="width: 17px; height: 17px; stroke: #145C43;"></i>
+            </div>
+            <h6 class="fw-bold mb-0" id="addLeaveLabel" style="color: #145C43; font-size: 1.02rem; letter-spacing: -0.01em;">Ajouter un congé</h6>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer" style="font-size: 0.78rem; opacity: 0.65;"></button>
+        </div>
+
+        <div class="modal-body px-4 pt-3 pb-3">
+
+          <!-- ① Employé connecté -->
+          <div class="rounded-3 px-3 py-2.5 mb-3 d-flex align-items-center gap-3"
+               style="background-color: #F5F9F6; border: 1px solid #E1EDE6;">
+            <div class="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                 style="width: 36px; height: 36px; background: #145C43; box-shadow: 0 2px 4px rgba(20, 92, 67, 0.2);">
+              <i data-lucide="user-check" style="width: 17px; height: 17px; stroke: #fff;"></i>
+            </div>
+            <div class="flex-grow-1 overflow-hidden">
+              <div style="font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #709382;">Demandeur</div>
+              <div class="fw-semibold text-dark text-truncate" style="font-size: 0.9rem;">
+                {% if employee %}{{ employee.full_name }}{% elif my_employee %}{{ my_employee.full_name }}{% else %}{{ user.get_full_name|default:user.username }}{% endif %}
+              </div>
+            </div>
+            {% if employee and employee.matricule %}
+            <span class="badge fw-semibold" style="background-color: #ffffff; color: #145C43; border: 1px solid #D0E1D7; border-radius: 6px; font-size: 0.74rem; padding: 4px 8px; white-space: nowrap;">
+              {{ employee.matricule }}
+            </span>
+            {% elif my_employee and my_employee.matricule %}
+            <span class="badge fw-semibold" style="background-color: #ffffff; color: #145C43; border: 1px solid #D0E1D7; border-radius: 6px; font-size: 0.74rem; padding: 4px 8px; white-space: nowrap;">
+              {{ my_employee.matricule }}
+            </span>
+            {% endif %}
+            <input type="hidden" name="employee_id" value="{% if employee %}{{ employee.id }}{% elif my_employee %}{{ my_employee.id }}{% else %}{{ user.employee_profile.id }}{% endif %}">
+          </div>
+
+          <!-- Section Détails -->
+          <div class="d-flex align-items-center gap-2 mb-2.5" style="color: #6C8E7F; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+            <span>Détails du congé</span>
+            <div style="flex: 1; height: 1px; background: #EDF3EF;"></div>
+          </div>
+
+          <!-- ② Type de congé -->
+          <div class="mb-3">
+            <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+              Type de congé <span class="text-danger">*</span>
+            </label>
+            <select name="leave_type_id" class="form-select form-select-sm" required
+                    style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; color: #2B4639; background-color: #FAFBFB; padding: 0 12px;">
+              {% for lt in leave_types %}
+              <option value="{{ lt.id }}">{{ lt.name }} — {{ lt.annual_days }} j/an</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- ③ Période -->
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+                Date début <span class="text-danger">*</span>
+              </label>
+              <input type="date" name="start_date" id="modalLeaveStartDate" class="form-control form-control-sm" required
+                     style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; background-color: #FAFBFB; padding: 0 12px;">
+            </div>
+            <div class="col-6">
+              <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+                Date fin <span class="text-danger">*</span>
+              </label>
+              <input type="date" name="end_date" id="modalLeaveEndDate" class="form-control form-control-sm" required
+                     style="border-radius: 8px; border: 1px solid #D2E0D8; height: 40px; font-size: 0.86rem; background-color: #FAFBFB; padding: 0 12px;">
+            </div>
+          </div>
+
+          <!-- Durée calculée -->
+          <div class="mb-3">
+            <span class="d-inline-flex align-items-center gap-1.5" id="modalLeaveDurationHint"
+                  style="background-color: #EBF4F0; color: #145C43; border: 1px solid #CFE2D7; border-radius: 6px; padding: 4px 11px; font-size: 0.76rem; font-weight: 600;">
+              <i data-lucide="calendar-range" style="width:13px;height:13px;stroke:#145C43;"></i>Durée calculée : 1 jour
+            </span>
+          </div>
+
+          <!-- Section Pièces & Motif -->
+          <div class="d-flex align-items-center gap-2 mb-2.5" style="color: #6C8E7F; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+            <span>Pièces & Motif</span>
+            <div style="flex: 1; height: 1px; background: #EDF3EF;"></div>
+          </div>
+
+          <!-- ④ Document justificatif -->
+          <div class="mb-3">
+            <label class="form-label mb-1 d-flex align-items-center justify-content-between" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">
+              <span class="d-flex align-items-center gap-1.5">
+                <i data-lucide="paperclip" style="width:13px;height:13px;stroke:#145C43;"></i>Justificatif
+              </span>
+              <span class="text-muted fw-normal" style="font-size: 0.72rem;">Facultatif</span>
+            </label>
+            <input type="file" name="justificatif" class="form-control form-control-sm" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                   style="border-radius: 8px; border: 1px dashed #B8CEC1; background-color: #FAFBFB; font-size: 0.82rem; padding: 7px 10px; color: #435E51;">
+            <div class="mt-1" style="font-size: 0.69rem; color: #7E9B8D;">PDF, PNG, JPG, DOC ou DOCX</div>
+          </div>
+
+          <!-- ⑤ Motif -->
+          <div class="mb-1">
+            <label class="form-label mb-1" style="font-size: 0.8rem; font-weight: 600; color: #2B4639;">Motif / Observation</label>
+            <textarea name="reason" rows="2" class="form-control form-control-sm"
+                      placeholder="Commentaire ou précision facultative…"
+                      style="border-radius: 8px; border: 1px solid #D2E0D8; background-color: #FAFBFB; font-size: 0.84rem; resize: none; padding: 8px 12px;"></textarea>
+          </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="modal-footer border-0 px-4 py-2.5 d-flex justify-content-end gap-2"
+             style="background-color: #F8FAF9; border-top: 1px solid #EEF4F0 !important;">
+          <button type="button" class="btn btn-sm px-3 py-1.5 fw-medium"
+                  data-bs-dismiss="modal"
+                  style="border-radius: 8px; color: #537063; border: 1px solid #D2E0D8; background: #fff; font-size: 0.83rem;">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn-sm d-inline-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold text-white"
+                  style="background-color: #145C43; border: none; border-radius: 8px; font-size: 0.83rem; box-shadow: 0 2px 5px rgba(20, 92, 67, 0.25);">
+            <i data-lucide="check" style="width:14px;height:14px;stroke:#fff;"></i>Enregistrer
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const s = document.getElementById("modalLeaveStartDate");
+    const e = document.getElementById("modalLeaveEndDate");
+    const hint = document.getElementById("modalLeaveDurationHint");
+    if (!s || !e || !hint) return;
+
+    const today = new Date().toISOString().split("T")[0];
+    if (!s.value) s.value = today;
+    if (!e.value) e.value = today;
+
+    function update() {
+      if (!s.value || !e.value) return;
+      const days = Math.max(1, Math.round((new Date(e.value) - new Date(s.value)) / 86400000) + 1);
+      hint.innerHTML = '<i data-lucide="calendar-range" style="width:13px;height:13px;stroke:#145C43;display:inline-block;vertical-align:middle;margin-right:4px;"></i>Durée calculée : ' + days + ' jour' + (days > 1 ? 's' : '');
+      if (typeof lucide !== "undefined") lucide.createIcons();
+    }
+    s.addEventListener("change", update);
+    e.addEventListener("change", update);
+  })();
+</script>

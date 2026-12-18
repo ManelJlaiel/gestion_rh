@@ -101,3 +101,40 @@ class AttendanceFeatureTests(TestCase):
         self.assertEqual(response.status_code, 200)
         att.refresh_from_db()
         self.assertIsNotNone(att.check_out_time)
+
+    def test_add_leave_with_document(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from leaves.models import LeaveRequest, LeaveType
+        from organization.models import Document
+
+        leave_type = LeaveType.objects.create(name="Congé Test", annual_days=20)
+        rh_emp = Employee.objects.create(
+            user=self.rh_user,
+            matricule="RH-EMP",
+            first_name="RH",
+            last_name="Manager",
+            hire_date=date(2024, 1, 1),
+            base_salary=3000.00,
+            is_active=True,
+        )
+
+        self.client.force_login(self.rh_user)
+        dummy_file = SimpleUploadedFile("certificat.pdf", b"dummy content", content_type="application/pdf")
+        response = self.client.post(
+            reverse("attendance:add_leave"),
+            {
+                "employee_id": rh_emp.id,
+                "leave_type_id": leave_type.id,
+                "start_date": "2026-12-01",
+                "end_date": "2026-12-03",
+                "reason": "Repos",
+                "justificatif": dummy_file,
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        lr = LeaveRequest.objects.get(employee=rh_emp, start_date=date(2026, 12, 1))
+        self.assertEqual(lr.days_count, 3)
+        self.assertTrue(Document.objects.filter(employee=rh_emp).exists())
+
+

@@ -1,93 +1,279 @@
 {% extends "base.html" %}
 {% block title %}Documents{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+
+<style>
+  .docs-filter-control {
+    height: 36px;
+    border-radius: 8px !important;
+    border: 1px solid #D1DDD6;
+    background-color: #ffffff;
+    font-size: 0.82rem;
+    color: #2D4A3E;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .docs-filter-control:hover { border-color: #145C43; }
+  .docs-filter-control:focus,
+  .docs-input-wrapper:focus-within .docs-filter-control {
+    border-color: #145C43 !important;
+    box-shadow: 0 0 0 2.5px rgba(20,92,67,0.14) !important;
+    outline: none !important;
+  }
+  .docs-table { --bs-table-bg: transparent; }
+  .docs-table thead, .docs-table thead tr, .docs-table thead th {
+    background-color: rgba(20,92,67,0.075) !important;
+  }
+  .docs-table tbody tr.docs-row {
+    background-color: rgba(20,92,67,0.035);
+    transition: background-color 0.15s ease;
+  }
+  .docs-table tbody tr.docs-row:hover {
+    background-color: rgba(20,92,67,0.075) !important;
+  }
+  .docs-table tbody tr td {
+    border-bottom: 1px solid rgba(20,92,67,0.08);
+  }
+</style>
+
+<!-- En-tête -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
   <div>
+    {% if is_rh %}
     <h1 class="h3 mb-1">Documents</h1>
-    <div class="text-muted">{{ total_count }} document{{ total_count|pluralize }} au total</div>
+    <div class="text-muted small">{{ total_count }} document{{ total_count|pluralize }} au total</div>
+    {% else %}
+    <h1 class="h3 mb-1">Mes documents</h1>
+    <div class="text-muted small">{{ total_count }} document{{ total_count|pluralize }} dans votre dossier</div>
+    {% endif %}
   </div>
+  <button type="button"
+          class="btn btn-sm d-flex align-items-center gap-1 shadow-sm text-white"
+          data-bs-toggle="modal" data-bs-target="#uploadDocumentModal"
+          style="background-color:#145C43;border:1px solid #145C43;border-radius:8px;padding:7px 14px;font-weight:500;">
+    <i data-lucide="upload-cloud" style="width:16px;height:16px;stroke:#fff;"></i>
+    Ajouter un document
+  </button>
 </div>
 
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md-5">
-    <div class="input-group">
-      <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
-      <input class="form-control" name="q" value="{{ q }}" placeholder="Rechercher par titre, employé, matricule...">
+{% if is_rh %}
+<!-- Statistiques (RH / Admin uniquement) -->
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <!-- Total -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color:#F4F7F5;border:1px solid #DCE5DF !important;border-radius:8px !important;padding:16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap:14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width:40px;height:40px;background:linear-gradient(135deg,#174D3B,#0d3125);box-shadow:0 2px 6px rgba(23,77,59,0.3);">
+          <i data-lucide="folder" style="width:20px;height:20px;stroke:#fff;stroke-width:2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap:8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ total_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color:#244234;font-size:0.88rem;">Total</span>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="col-6 col-md-3">
-    <select class="form-select" name="type">
-      <option value="">Tous les types de document</option>
-      {% for value, label in doc_types %}
-      <option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
+  <!-- CIN -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color:#F4F7F5;border:1px solid #DCE5DF !important;border-radius:8px !important;padding:16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap:14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width:40px;height:40px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 2px 6px rgba(59,130,246,0.3);">
+          <i data-lucide="id-card" style="width:20px;height:20px;stroke:#fff;stroke-width:2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap:8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ cin_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color:#244234;font-size:0.88rem;">CIN</span>
+        </div>
+      </div>
+    </div>
   </div>
-  <div class="col-6 col-md-2 d-grid">
-    <button class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filtrer</button>
+  <!-- Diplômes -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color:#F4F7F5;border:1px solid #DCE5DF !important;border-radius:8px !important;padding:16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap:14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width:40px;height:40px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 2px 6px rgba(139,92,246,0.3);">
+          <i data-lucide="graduation-cap" style="width:20px;height:20px;stroke:#fff;stroke-width:2.2;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap:8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ diplome_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color:#244234;font-size:0.88rem;">Diplômes</span>
+        </div>
+      </div>
+    </div>
   </div>
-  {% if q or selected_type %}
-  <div class="col-6 col-md-2 d-grid">
-    <a class="btn btn-outline-secondary" href="{% url 'organization:document_list' %}"><i class="bi bi-x-circle me-1"></i>Réinitialiser</a>
+  <!-- CV -->
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100"
+         style="background-color:#F4F7F5;border:1px solid #DCE5DF !important;border-radius:8px !important;padding:16px 18px !important;">
+      <div class="d-flex align-items-center" style="gap:14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width:40px;height:40px;background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 2px 6px rgba(16,185,129,0.3);">
+          <i data-lucide="file-text" style="width:20px;height:20px;stroke:#fff;stroke-width:2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap:8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ cv_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color:#244234;font-size:0.88rem;">CV</span>
+        </div>
+      </div>
+    </div>
   </div>
-  {% endif %}
-</form>
+</div>
+{% endif %}
 
-<div class="card">
+<!-- Tableau principal -->
+<div class="card shadow-sm border mb-4" style="border-color:#E2E8E4 !important;border-radius:8px;overflow:hidden;">
+
+  <!-- En-tête de section avec filtres intégrés -->
+  <div class="card-header py-3 px-3" style="background-color:rgba(20,92,67,0.08);border-bottom:1px solid #E2E8E4;border-radius:8px 8px 0 0;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color:#145C43;font-size:1.05rem;">
+          <i data-lucide="folder-open" style="width:18px;height:18px;stroke:#145C43;"></i>
+          {% if is_rh %}Documents des employés{% else %}Mes documents{% endif %}
+        </h5>
+        <span class="badge bg-white text-secondary border px-2 py-1 fw-semibold small shadow-sm" style="border-radius:6px;border-color:#DDE5E0 !important;">
+          {{ total_count }} doc{{ total_count|pluralize }}
+        </span>
+      </div>
+
+      <!-- Filtres -->
+      <form method="get" class="d-flex align-items-center flex-wrap ms-auto mb-0" style="gap:10px;">
+        <!-- Recherche -->
+        <div class="docs-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="search" class="position-absolute text-muted" style="width:14px;height:14px;stroke:#5A7366;left:10px;z-index:2;pointer-events:none;"></i>
+          <input type="text" name="q" value="{{ q }}"
+                 placeholder="Rechercher…"
+                 autocomplete="off"
+                 class="form-control form-control-sm docs-filter-control"
+                 style="width:200px;padding-left:30px;">
+        </div>
+        <!-- Type -->
+        <div class="docs-input-wrapper position-relative d-flex align-items-center">
+          <i data-lucide="layers" class="position-absolute text-muted" style="width:14px;height:14px;stroke:#5A7366;left:10px;z-index:2;pointer-events:none;"></i>
+          <select name="type" class="form-select form-select-sm docs-filter-control" style="width:155px;padding-left:30px;" onchange="this.form.submit()">
+            <option value="">Tous les types</option>
+            {% for value, label in doc_types %}
+            <option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if q or selected_type %}
+        <a href="{% url 'organization:document_list' %}" class="btn btn-sm docs-filter-control d-inline-flex align-items-center gap-1 px-2" title="Réinitialiser" style="color:#6C8E7F;">
+          <i data-lucide="x" style="width:14px;height:14px;stroke:#6C8E7F;"></i>Effacer
+        </a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <!-- Tableau -->
   <div class="table-responsive">
-    <table class="table table-hover mb-0 align-middle">
-      <thead class="table-light">
-        <tr>
-          <th>Titre / Fichier</th>
-          <th>Type</th>
-          <th>Employé</th>
-          <th>Ajouté le</th>
-          <th>Déposé par</th>
-          <th class="text-end">Actions</th>
+    <table class="table table-hover mb-0 align-middle docs-table">
+      <thead>
+        <tr style="border-bottom:1px solid rgba(20,92,67,0.12);">
+          {% if is_rh %}
+          <th style="font-size:0.75rem;font-weight:700;color:#145C43;letter-spacing:0.06em;text-transform:uppercase;padding:12px 16px;border:none;">EMPLOYÉ</th>
+          {% endif %}
+          <th style="font-size:0.75rem;font-weight:700;color:#145C43;letter-spacing:0.06em;text-transform:uppercase;padding:12px 16px;border:none;">DOCUMENT</th>
+          <th style="font-size:0.75rem;font-weight:700;color:#145C43;letter-spacing:0.06em;text-transform:uppercase;padding:12px 16px;border:none;">TYPE</th>
+          <th style="font-size:0.75rem;font-weight:700;color:#145C43;letter-spacing:0.06em;text-transform:uppercase;padding:12px 16px;border:none;">AJOUTÉ LE</th>
+          {% if is_rh %}
+          <th style="font-size:0.75rem;font-weight:700;color:#145C43;letter-spacing:0.06em;text-transform:uppercase;padding:12px 16px;border:none;">DÉPOSÉ PAR</th>
+          {% endif %}
+          <th class="text-end" style="font-size:0.75rem;font-weight:700;color:#145C43;letter-spacing:0.06em;text-transform:uppercase;padding:12px 16px;border:none;">ACTIONS</th>
         </tr>
       </thead>
       <tbody>
         {% for d in page %}
-        <tr>
-          <td>
-            <div class="fw-semibold">
-              <i class="bi bi-file-earmark-text text-primary me-1"></i>{{ d.title }}
-            </div>
-            <small class="text-muted">{{ d.filename }}</small>
-          </td>
-          <td>
-            <span class="badge text-bg-light border text-dark">{{ d.get_doc_type_display }}</span>
-          </td>
-          <td>
-            <a href="{% url 'organization:employee_detail' d.employee.pk %}" class="text-decoration-none fw-semibold">
+        <tr class="docs-row">
+          {% if is_rh %}
+          <td style="padding:12px 16px;">
+            {% if d.employee %}
+            <a href="{% url 'organization:employee_detail' d.employee.pk %}" class="fw-semibold text-decoration-none" style="color:#145C43;">
               {{ d.employee.full_name }}
             </a>
-            <small class="text-muted d-block">{{ d.employee.matricule }}</small>
+            <small class="d-block" style="color:#7A988B;font-size:0.76rem;">{{ d.employee.department|default:"—" }}</small>
+            {% else %}
+            <span class="text-muted small">—</span>
+            {% endif %}
           </td>
-          <td>{{ d.uploaded_at|date:"d/m/Y H:i" }}</td>
-          <td>{{ d.uploaded_by.get_full_name|default:d.uploaded_by.username|default:"—" }}</td>
-          <td class="text-end text-nowrap">
-            <a class="btn btn-sm btn-outline-primary" href="{% url 'organization:document_download' d.pk %}" title="Télécharger" aria-label="Télécharger">
-              <i class="bi bi-download"></i>
-            </a>
-            <form method="post" action="{% url 'organization:document_delete' d.pk %}" class="d-inline" onsubmit="return confirm('Supprimer définitivement le document « {{ d.title|escapejs }} » ?');">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{% url 'organization:document_list' %}">
-              <button class="btn btn-sm btn-outline-danger" title="Supprimer" aria-label="Supprimer">
-                <i class="bi bi-trash"></i>
-              </button>
-            </form>
+          {% endif %}
+          <td style="padding:12px 16px;">
+            <div class="fw-semibold text-dark" style="font-size:0.88rem;">{{ d.title }}</div>
+            <small style="color:#7A988B;font-size:0.74rem;">{{ d.filename }}</small>
+          </td>
+          <td style="padding:12px 16px;">
+            <span class="badge" style="background-color:rgba(20,92,67,0.08);color:#145C43;border:1px solid rgba(20,92,67,0.16);border-radius:6px;padding:4px 8px;font-size:0.78rem;font-weight:600;">
+              {{ d.get_doc_type_display }}
+            </span>
+          </td>
+          <td style="padding:12px 16px;">
+            <div class="fw-semibold text-dark" style="font-size:0.84rem;">{{ d.uploaded_at|date:"d/m/Y" }}</div>
+            <small class="text-muted" style="font-size:0.76rem;">{{ d.uploaded_at|date:"H:i" }}</small>
+          </td>
+          {% if is_rh %}
+          <td style="padding:12px 16px;">
+            {% if d.uploaded_by %}
+            <span class="text-dark" style="font-size:0.84rem;">{{ d.uploaded_by.get_full_name|default:d.uploaded_by.username }}</span>
+            {% else %}
+            <span class="text-muted small fst-italic">Recrutement</span>
+            {% endif %}
+          </td>
+          {% endif %}
+          <td class="text-end text-nowrap" style="padding:12px 16px;">
+            <div class="d-inline-flex gap-1 align-items-center">
+              <a class="btn btn-sm d-inline-flex align-items-center justify-content-center"
+                 href="{{ d.file.url }}" target="_blank" title="Aperçu"
+                 style="width:30px;height:30px;background-color:#EBF4F0;color:#145C43;border:1px solid #D2E4DA;border-radius:6px;">
+                <i data-lucide="eye" style="width:14px;height:14px;stroke:#145C43;stroke-width:2.2;"></i>
+              </a>
+              <a class="btn btn-sm d-inline-flex align-items-center justify-content-center"
+                 href="{% url 'organization:document_download' d.pk %}" title="Télécharger"
+                 style="width:30px;height:30px;background-color:#E3F2FD;color:#0D47A1;border:1px solid #BBDEFB;border-radius:6px;">
+                <i data-lucide="download" style="width:14px;height:14px;stroke:#0D47A1;stroke-width:2.2;"></i>
+              </a>
+              {% if is_rh %}
+              <form method="post" action="{% url 'organization:document_delete' d.pk %}" class="d-inline"
+                    onsubmit="return confirm('Supprimer définitivement « {{ d.title|escapejs }} » ?');">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'organization:document_list' %}">
+                <button class="btn btn-sm d-inline-flex align-items-center justify-content-center"
+                        style="width:30px;height:30px;background-color:#FFEBEE;color:#C62828;border:1px solid #FFCDD2;border-radius:6px;" title="Supprimer">
+                  <i data-lucide="trash-2" style="width:14px;height:14px;stroke:#C62828;stroke-width:2.2;"></i>
+                </button>
+              </form>
+              {% endif %}
+            </div>
           </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" class="text-center text-muted py-4">Aucun document trouvé.</td>
+          <td colspan="{% if is_rh %}6{% else %}4{% endif %}" class="text-center text-muted py-5" style="background-color:rgba(20,92,67,0.02);">
+            <div class="d-flex flex-column align-items-center justify-content-center gap-2">
+              <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:44px;height:44px;background:rgba(20,92,67,0.08);">
+                <i data-lucide="folder-open" style="width:22px;height:22px;stroke:#145C43;"></i>
+              </div>
+              <div class="fw-medium text-dark" style="font-size:0.9rem;">
+                {% if is_rh %}Aucun document trouvé{% else %}Votre dossier est vide{% endif %}
+              </div>
+              <div class="small text-muted">
+                {% if is_rh %}Essayez de modifier vos filtres.{% else %}Cliquez sur « Ajouter un document » pour déposer votre premier fichier.{% endif %}
+              </div>
+            </div>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
-{% include "administration/_pagination.html" %}
-{% endblock %}
 
+{% include "administration/_pagination.html" %}
+{% include "organization/_modal_add_document.html" %}
+{% endblock %}

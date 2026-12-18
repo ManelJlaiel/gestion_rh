@@ -112,23 +112,23 @@
 
         <!-- Section 2 : Poste & Organisation -->
         <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom text-uppercase text-secondary fw-semibold small mt-4">
-          <i class="bi bi-briefcase text-primary"></i>
-          <span>2. Poste & Rattachement hiérarchique</span>
+          <i class="bi bi-diagram-3 text-primary"></i>
+          <span>2. Rôle &amp; Département</span>
         </div>
 
         <div class="row g-3 mb-4">
-          <div class="col-md-4">
-            <label class="form-label fw-semibold small text-secondary" for="{{ form.job_title.id_for_label }}">
-              {{ form.job_title.label }}
+          <div class="col-md-6">
+            <label class="form-label fw-semibold small text-secondary" for="{{ form.role.id_for_label }}">
+              Rôle <span class="text-danger">*</span>
             </label>
             <div class="input-group">
-              <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-badge-ad"></i></span>
-              {{ form.job_title }}
+              <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-person-badge"></i></span>
+              {{ form.role }}
             </div>
-            {% for e in form.job_title.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            {% for e in form.role.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
           </div>
 
-          <div class="col-md-4">
+          <div class="col-md-6">
             <label class="form-label fw-semibold small text-secondary" for="{{ form.department.id_for_label }}">
               {{ form.department.label }}
             </label>
@@ -136,18 +136,38 @@
               <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-diagram-3"></i></span>
               {{ form.department }}
             </div>
+            <div id="dept-manager-hint" class="form-text d-none" style="font-size: 0.76rem; color: #145C43;">
+              <i class="bi bi-info-circle me-1"></i>Seuls les départements sans manager sont affichés (1 département = 1 manager).
+            </div>
             {% for e in form.department.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
           </div>
 
-          <div class="col-md-4">
-            <label class="form-label fw-semibold small text-secondary" for="{{ form.manager.id_for_label }}">
-              {{ form.manager.label }}
-            </label>
-            <div class="input-group">
-              <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-person-check"></i></span>
-              {{ form.manager }}
+          <!-- Aperçu attribution automatique -->
+          <div class="col-12">
+            <div class="p-3 rounded-3" style="background: rgba(20, 92, 67, 0.05); border: 1px dashed rgba(20, 92, 67, 0.28);">
+              <div class="d-flex align-items-center gap-2 mb-2" style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #145C43;">
+                <i class="bi bi-magic"></i>
+                <span>Attribution automatique</span>
+              </div>
+              <div class="row g-2" style="font-size: 0.88rem; color: #2D4A3E;">
+                <div class="col-md-6">
+                  <span class="text-muted small d-block">Poste généré :</span>
+                  <span class="fw-semibold text-primary" id="preview-job-title">{{ form.instance.job_title|default:"Sélectionnez un rôle et un département" }}</span>
+                </div>
+                <div class="col-md-6">
+                  <span class="text-muted small d-block">Manager (supérieur hiérarchique) :</span>
+                  <span class="fw-semibold text-success" id="preview-manager">
+                    {% if form.instance.manager %}
+                      {{ form.instance.manager.full_name }}
+                    {% elif form.instance.department.head %}
+                      {{ form.instance.department.head.full_name }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </span>
+                </div>
+              </div>
             </div>
-            {% for e in form.manager.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
           </div>
         </div>
 
@@ -237,4 +257,141 @@
     </div>
   </div>
 </div>
+
+<script id="dept-heads-data" type="application/json">
+{
+  {% for d in form.fields.department.queryset %}
+    "{{ d.pk }}": {
+      "name": "{{ d.name|escapejs }}",
+      "head": "{% if d.head %}{{ d.head.full_name|escapejs }}{% endif %}",
+      "head_id": "{% if d.head %}{{ d.head.pk }}{% endif %}"
+    }{% if not forloop.last %},{% endif %}
+  {% endfor %}
+}
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const deptSelect = document.getElementById("id_department");
+  const roleSelect = document.getElementById("id_role");
+  const titlePreview = document.getElementById("preview-job-title");
+  const managerPreview = document.getElementById("preview-manager");
+  const hint = document.getElementById("dept-manager-hint");
+  const currentEmpId = "{{ form.instance.pk|default:'' }}";
+
+  let deptData = {};
+  try {
+    const raw = document.getElementById("dept-heads-data");
+    if (raw) deptData = JSON.parse(raw.textContent);
+  } catch(e) {}
+
+  // Conserver la liste complète d'origine des options du département
+  const allDeptOptions = Array.from(deptSelect ? deptSelect.options : []).map(opt => ({
+    value: opt.value,
+    text: opt.text,
+    selected: opt.selected
+  }));
+
+  function filterDepartmentsByRole() {
+    if (!deptSelect || !roleSelect) return;
+    const isManager = roleSelect.value === "MANAGER";
+    const currentVal = deptSelect.value;
+
+    if (hint) {
+      if (isManager) hint.classList.remove("d-none");
+      else hint.classList.add("d-none");
+    }
+
+    // Réinitialiser les options selon le rôle
+    deptSelect.innerHTML = "";
+    allDeptOptions.forEach(item => {
+      if (item.value === "") {
+        deptSelect.appendChild(new Option(item.text, item.value));
+        return;
+      }
+      const deptInfo = deptData[item.value];
+      if (isManager) {
+        // Masquer les départements qui ont déjà un manager
+        const hasOtherManager = deptInfo && deptInfo.head_id && String(deptInfo.head_id) !== String(currentEmpId);
+        if (!hasOtherManager) {
+          deptSelect.appendChild(new Option(item.text, item.value));
+        }
+      } else {
+        deptSelect.appendChild(new Option(item.text, item.value));
+      }
+    });
+
+    // Conserver la sélection si elle est autorisée, sinon réinitialiser
+    const stillValid = Array.from(deptSelect.options).some(o => o.value === currentVal);
+    if (stillValid) {
+      deptSelect.value = currentVal;
+    } else {
+      deptSelect.value = "";
+    }
+  }
+
+  function updatePreview() {
+    if (!titlePreview || !managerPreview) return;
+    const deptId = deptSelect ? deptSelect.value : "";
+    const roleVal = roleSelect ? roleSelect.value : "";
+    const deptInfo = deptData[deptId];
+    const deptName = deptInfo ? deptInfo.name : "";
+    const deptHead = (deptInfo && deptInfo.head) ? deptInfo.head : null;
+
+    let roleLabel = "";
+    if (roleVal === "MANAGER") roleLabel = "Manager";
+    else if (roleVal === "EMPLOYE_STAGE") roleLabel = "Stagiaire";
+    else if (roleVal === "EMPLOYE") roleLabel = "Employé";
+
+    // Mise à jour de l'intitulé du poste généré
+    if (roleLabel && deptName) {
+      titlePreview.textContent = roleLabel + " " + deptName;
+      titlePreview.classList.remove("text-muted");
+      titlePreview.classList.add("text-primary");
+    } else if (roleLabel) {
+      titlePreview.textContent = roleLabel;
+      titlePreview.classList.remove("text-muted");
+      titlePreview.classList.add("text-primary");
+    } else {
+      titlePreview.textContent = "Sélectionnez un rôle et un département";
+      titlePreview.classList.add("text-muted");
+      titlePreview.classList.remove("text-primary");
+    }
+
+    // Mise à jour du Manager assigné
+    if (roleVal === "MANAGER") {
+      managerPreview.textContent = "Aucun (Chef / Responsable du département)";
+      managerPreview.classList.remove("text-danger");
+      managerPreview.classList.add("text-success");
+    } else if (deptHead) {
+      managerPreview.textContent = deptHead + (deptName ? " (" + deptName + ")" : "");
+      managerPreview.classList.remove("text-danger");
+      managerPreview.classList.add("text-success");
+    } else if (deptName) {
+      managerPreview.textContent = "Aucun responsable assigné à « " + deptName + " »";
+      managerPreview.classList.add("text-danger");
+      managerPreview.classList.remove("text-success");
+    } else {
+      managerPreview.textContent = "Sélectionnez un département";
+      managerPreview.classList.add("text-muted");
+      managerPreview.classList.remove("text-success", "text-danger");
+    }
+  }
+
+  if (roleSelect) {
+    roleSelect.addEventListener("change", function() {
+      filterDepartmentsByRole();
+      updatePreview();
+    });
+  }
+
+  if (deptSelect) {
+    deptSelect.addEventListener("change", updatePreview);
+  }
+
+  // Initialisation à l'ouverture de la page
+  filterDepartmentsByRole();
+  updatePreview();
+});
+</script>
 {% endblock %}

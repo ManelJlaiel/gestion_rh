@@ -8,6 +8,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -15,13 +16,15 @@ from accounts.permissions import role_required
 from audit.models import AuditLog, log_action
 from leaves.models import Holiday, LeaveType
 from organization.models import Department, Employee
-from payroll.models import PayrollRate
+from payroll.models import PayrollRate, RoleSalary
+from recruitment.models import Candidate, JobOffer
 
 from .forms import (
     DepartmentForm,
     HolidayForm,
     LeaveTypeForm,
     PayrollRateForm,
+    RoleSalaryForm,
     UserCreateForm,
     UserEditForm,
 )
@@ -67,6 +70,16 @@ SETTINGS_SECTIONS = {
             ("valid_from", "Depuis"),
         ],
     },
+    "salaires-roles": {
+        "label": "Salaires par rôle",
+        "icon": "bi-cash-coin",
+        "model": RoleSalary,
+        "form": RoleSalaryForm,
+        "columns": [
+            ("get_role_display", "Rôle"),
+            ("base_salary", "Salaire de base (DT)"),
+        ],
+    },
 }
 
 
@@ -102,6 +115,11 @@ def dashboard(request):
     max_dept_count = max(dept_data) if dept_data else 1
     total_active_employees = sum(dept_data)
 
+    # Recrutement
+    active_jobs_count = JobOffer.objects.filter(status=JobOffer.Status.ACTIVE).count()
+    total_candidatures = Candidate.objects.count()
+    shortlisted_count_admin = Candidate.objects.filter(status=Candidate.Status.SHORTLISTED).count()
+
     context = {
         "total_users": User.objects.count(),
         "inactive_users": User.objects.filter(is_active=False).count(),
@@ -116,6 +134,9 @@ def dashboard(request):
         "dept_stats": dept_stats,
         "max_dept_count": max(max_dept_count, 1),
         "total_active_employees": total_active_employees,
+        "active_jobs_count": active_jobs_count,
+        "total_candidatures": total_candidatures,
+        "shortlisted_count_admin": shortlisted_count_admin,
     }
     return render(request, "administration/dashboard.html", context)
 
@@ -246,13 +267,17 @@ def user_toggle_active(request, pk):
     else:
         target.is_active = not target.is_active
         target.save(update_fields=["is_active"])
+        emp = getattr(target, "employee_profile", None)
+        if emp and emp.is_active != target.is_active:
+            emp.is_active = target.is_active
+            emp.save(update_fields=["is_active"])
         state = "réactivé" if target.is_active else "désactivé"
         log_action(request.user, AuditLog.Action.UPDATE, target, f"Compte {state} : {target.username}")
         messages.success(request, f"L'employé « {target.username} » a été {state}.")
     if request.headers.get("HX-Request"):
         # Avec HTMX, on renvoie uniquement la ligne mise à jour.
         return render(request, "administration/partials/user_row.html", {"u": target})
-    return redirect("administration:users")
+    return redirect(request.POST.get("next") or "administration:users")
 
 
 @admin_or_rh
@@ -261,13 +286,21 @@ def user_reset_password(request, pk):
     target = get_object_or_404(User, pk=pk)
     if target.is_admin_role:
         messages.error(request, "Le mot de passe de l'administrateur ne peut pas être réinitialisé ici.")
-        return redirect("administration:users")
+        return redirect(request.POST.get("next") or "administration:users")
     temp_password = secrets.token_urlsafe(9)
     target.set_password(temp_password)
     target.save(update_fields=["password"])
     log_action(request.user, AuditLog.Action.UPDATE, target, f"Mot de passe réinitialisé : {target.username}")
     # Le mot de passe temporaire n'est affiché qu'une seule fois.
-    return render(request, "administration/password_reset_done.html", {"target": target, "temp_password": temp_password})
+    return render(
+        request,
+        "administration/password_reset_done.html",
+        {
+            "target": target,
+            "temp_password": temp_password,
+            "return_url": request.POST.get("next") or reverse("administration:users"),
+        },
+    )
 
 
 # --------------------------------------------------------------------------- #
