@@ -257,7 +257,10 @@ def employee_create(request):
         form = EmployeeForm(request.POST)
         if form.is_valid():
             employee = form.save(commit=False)
+            created_user, was_created = form.save_user_account(employee)
             _apply_employee_role(form, employee)   # sets job_title, manager, saves
+            if was_created and created_user:
+                log_action(request.user, AuditLog.Action.CREATE, created_user, f"Compte créé : {created_user.username} ({created_user.role})")
             log_action(request.user, AuditLog.Action.CREATE, employee, f"Employé créé : {employee}")
             messages.success(request, f"La fiche de « {employee.full_name} » a été créée.")
             return redirect("organization:employee_detail", pk=employee.pk)
@@ -273,7 +276,10 @@ def employee_edit(request, pk):
         form = EmployeeForm(request.POST, instance=employee)
         if form.is_valid():
             employee = form.save(commit=False)
+            created_user, was_created = form.save_user_account(employee)
             _apply_employee_role(form, employee)   # sets job_title, manager, saves
+            if was_created and created_user:
+                log_action(request.user, AuditLog.Action.CREATE, created_user, f"Compte créé : {created_user.username} ({created_user.role})")
             if "is_active" in form.changed_data:
                 _sync_account(employee, request.user)
             log_action(

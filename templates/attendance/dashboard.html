@@ -48,7 +48,7 @@
     <div class="text-muted small">{{ selected_date|date:"l d F Y" }}</div>
   </div>
   <div class="d-flex gap-2">
-    {% if can_manage_attendance %}
+    {% if can_manage_attendance and not request.user.is_admin_role %}
     <button class="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm text-white" data-bs-toggle="modal" data-bs-target="#addLeaveModal"
       style="background-color: #145C43; border: 1px solid #145C43; border-radius: 8px; padding: 7px 14px; font-weight: 500;">
       <i data-lucide="plus-circle" style="width:16px;height:16px;stroke:#fff;"></i>Ajouter congé
@@ -327,7 +327,7 @@
           </td>
 
           <!-- Département -->
-          <td class="text-start text-secondary small py-3">{{ row.employee.department|default:"—" }}</td>
+          <td class="text-start text-secondary small py-3">{{ row.department_display|default:"—" }}</td>
 
           <!-- Check-in (Arrivée) -->
           <td class="text-center py-3">
@@ -457,6 +457,7 @@
   </div>
 </div>
 
+{% if can_manage_attendance and not request.user.is_admin_role %}
 <!-- Modal Ajouter un Congé -->
 <div class="modal fade" id="addLeaveModal" tabindex="-1" aria-labelledby="addLeaveLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered" style="max-width: 490px;">
@@ -593,6 +594,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

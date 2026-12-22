@@ -101,6 +101,39 @@
             {% for e in form.phone.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
           </div>
 
+          <div class="col-md-6">
+            <label class="form-label fw-semibold small text-secondary" for="{{ form.cin.id_for_label }}">
+              {{ form.cin.label }}
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-card-heading"></i></span>
+              {{ form.cin }}
+            </div>
+            <div class="form-text small">{{ form.cin.help_text }}</div>
+            {% for e in form.cin.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold small text-secondary" for="{{ form.password.id_for_label }}">
+              {{ form.password.label }}
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-key"></i></span>
+              {{ form.password }}
+              <button class="btn btn-outline-secondary" type="button" id="toggleEmployeePassword" title="Afficher / Masquer">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+            <div class="form-text small">
+              {% if form.instance.pk and form.instance.user_id %}
+                Laissez vide pour conserver le mot de passe actuel.
+              {% else %}
+                {{ form.password.help_text }}
+              {% endif %}
+            </div>
+            {% for e in form.password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+          </div>
+
           <div class="col-md-12">
             <label class="form-label fw-semibold small text-secondary" for="{{ form.address.id_for_label }}">
               {{ form.address.label }}
@@ -174,7 +207,7 @@
         <!-- Section 3 : Contrat & Rémunération -->
         <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom text-uppercase text-secondary fw-semibold small mt-4">
           <i class="bi bi-file-earmark-text text-primary"></i>
-          <span>3. Contrat & Rémunération</span>
+          <span>{% if form.base_salary %}3. Contrat &amp; Rémunération{% else %}3. Contrat &amp; Statut{% endif %}</span>
         </div>
 
         <div class="row g-3 mb-4">
@@ -200,6 +233,7 @@
             {% for e in form.hire_date.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
           </div>
 
+          {% if form.base_salary %}
           <div class="col-md-4">
             <label class="form-label fw-semibold small text-secondary" for="{{ form.base_salary.id_for_label }}">
               {{ form.base_salary.label }} (DT)
@@ -210,6 +244,7 @@
             </div>
             {% for e in form.base_salary.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
           </div>
+          {% endif %}
 
           <div class="col-md-4">
             <label class="form-label fw-semibold small text-secondary" for="{{ form.exit_date.id_for_label }}">
@@ -392,6 +427,20 @@ document.addEventListener("DOMContentLoaded", function() {
   // Initialisation à l'ouverture de la page
   filterDepartmentsByRole();
   updatePreview();
+
+  // Afficher / masquer le mot de passe
+  const togglePwdBtn = document.getElementById("toggleEmployeePassword");
+  const pwdInput = document.getElementById("id_password");
+  if (togglePwdBtn && pwdInput) {
+    togglePwdBtn.addEventListener("click", function() {
+      const isHidden = pwdInput.type === "password";
+      pwdInput.type = isHidden ? "text" : "password";
+      const icon = togglePwdBtn.querySelector("i");
+      if (icon) {
+        icon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
+      }
+    });
+  }
 });
 </script>
 {% endblock %}

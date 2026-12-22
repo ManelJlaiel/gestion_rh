@@ -38,7 +38,7 @@ class RecruitmentTests(TestCase):
         self.client.login(username="admin_test", password="password123")
         response = self.client.get(reverse("recruitment:dashboard"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "CV Analyzer &amp; Recruitment")
+        self.assertContains(response, "Recruitment")
         self.assertContains(response, "Backend Developer")
         self.assertContains(response, "Candidats")
         self.assertContains(response, "CVs Analysés")

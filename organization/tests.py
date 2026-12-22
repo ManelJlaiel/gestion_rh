@@ -332,11 +332,11 @@ class OrganizationViewTests(TestCase):
         resp_proj = self.client.get(reverse("organization:department_list") + "?kind=PROJ")
         self.assertEqual(resp_proj.status_code, 200)
         self.assertContains(resp_proj, "Projet Apollo")
-        self.assertNotContains(resp_proj, self.dept.name)
+        self.assertEqual(list(resp_proj.context["departments"]), [proj])
 
         resp_dept = self.client.get(reverse("organization:department_list") + "?kind=DEPT")
         self.assertEqual(resp_dept.status_code, 200)
-        self.assertContains(resp_dept, self.dept.name)
+        self.assertEqual(list(resp_dept.context["departments"]), [self.dept])
         self.assertNotContains(resp_dept, "Projet Apollo")
 
         resp_detail = self.client.get(reverse("organization:department_detail", args=[proj.pk]))
@@ -416,3 +416,81 @@ class OrganizationViewTests(TestCase):
         )
         self.assertEqual(login_resp.status_code, 302)
         self.assertEqual(str(self.client.session.get("_auth_user_id")), str(no_user_emp.user.pk))
+
+    def test_creation_employe_avec_cin_et_mot_de_passe(self):
+        from django.utils import timezone
+
+        self.client.force_login(self.rh)
+        get_resp = self.client.get(reverse("organization:employee_create"))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, 'name="cin"')
+        self.assertContains(get_resp, 'name="password"')
+        self.assertContains(get_resp, timezone.localdate().isoformat())
+        self.assertNotContains(get_resp, 'name="base_salary"')
+
+        # CIN sans mot de passe refusé quand aucun compte existant n'est sélectionné
+        bad_resp = self.client.post(
+            reverse("organization:employee_create"),
+            {
+                "first_name": "Amine", "last_name": "Ben Salah",
+                "hire_date": "2025-04-01", "contract_type": "CDI",
+                "is_active": "on",
+                "cin": "11223344",
+            },
+        )
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertFalse(Employee.objects.filter(last_name="Ben Salah").exists())
+
+        # Création complète avec CIN + mot de passe et date d'embauche automatique (sysdate)
+        resp = self.client.post(
+            reverse("organization:employee_create"),
+            {
+                "first_name": "Amine", "last_name": "Ben Salah",
+                "email": "amine@example.com",
+                "contract_type": "CDI",
+                "is_active": "on",
+                "role": "EMPLOYE", "department": self.dept.pk,
+                "cin": "11223344", "password": "AmineStrongPass2026!",
+            },
+        )
+        emp = Employee.objects.get(last_name="Ben Salah")
+        self.assertEqual(emp.hire_date, timezone.localdate())
+        self.assertRedirects(resp, reverse("organization:employee_detail", args=[emp.pk]))
+        self.assertIsNotNone(emp.user)
+        self.assertEqual(emp.user.username, "11223344")
+        self.assertEqual(emp.user.role, User.Role.EMPLOYE)
+        self.assertTrue(emp.user.check_password("AmineStrongPass2026!"))
+
+        detail_resp = self.client.get(reverse("organization:employee_detail", args=[emp.pk]))
+        self.assertContains(detail_resp, "11223344")
+
+        # Le champ salaire de base est bien présent dans le formulaire de modification
+        edit_get_resp = self.client.get(reverse("organization:employee_edit", args=[emp.pk]))
+        self.assertContains(edit_get_resp, 'name="base_salary"')
+
+        # Modification de l'employé : changement de CIN et mot de passe
+        edit_resp = self.client.post(
+            reverse("organization:employee_edit", args=[emp.pk]),
+            {
+                "first_name": "Amine", "last_name": "Ben Salah",
+                "email": "amine@example.com",
+                "hire_date": "2025-04-01", "contract_type": "CDI",
+                "base_salary": "2100", "is_active": "on",
+                "role": "EMPLOYE", "department": self.dept.pk,
+                "user": emp.user.pk,
+                "cin": "55667788", "password": "AmineUpdatedPass2026!",
+            },
+        )
+        self.assertEqual(edit_resp.status_code, 302)
+        emp.user.refresh_from_db()
+        self.assertEqual(emp.user.username, "55667788")
+        self.assertTrue(emp.user.check_password("AmineUpdatedPass2026!"))
+
+        # Connexion possible avec le nouveau CIN et mot de passe
+        self.client.logout()
+        login_resp = self.client.post(
+            reverse("login"),
+            {"username": "55667788", "password": "AmineUpdatedPass2026!"},
+        )
+        self.assertEqual(login_resp.status_code, 302)
+        self.assertEqual(str(self.client.session.get("_auth_user_id")), str(emp.user.pk))

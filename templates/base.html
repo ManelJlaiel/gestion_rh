@@ -1,4 +1,4 @@
-﻿{% load static %}
+{% load static %}
 <!doctype html>
 <html lang="fr">
 
@@ -89,7 +89,7 @@
 
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="{% static 'vendor/lucide/lucide.min.js' %}"></script>
   <script>
     function refreshIcons() {
       if (window.lucide) {

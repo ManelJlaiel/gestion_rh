@@ -10,12 +10,12 @@ from app.schemas import CandidateProfile
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-api_key = os.getenv("GROQ_API_KEY")
 
-if not api_key:
-    raise ValueError("GROQ_API_KEY is missing from .env")
-
-client = Groq(api_key=api_key)
+def _get_groq_client() -> Groq:
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise ValueError("GROQ_API_KEY is missing from recruitment/ML/.env")
+    return Groq(api_key=api_key)
 
 def analyze_cv(extracted_text: str) -> CandidateProfile:
     prompt = f"""
@@ -52,6 +52,7 @@ CV TEXT:
         }
     ]
 
+    client = _get_groq_client()
     try:
         response = client.chat.completions.create(
             model="openai/gpt-oss-20b",

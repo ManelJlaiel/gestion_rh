@@ -21,7 +21,52 @@ def attendance_dashboard(request):
     """Tableau de bord : Pointage des présences & Suivi des congés."""
     user = request.user
     if not (user.is_admin_role or user.role == "RH" or user.role == "MANAGER"):
-        return redirect("home")
+        my_employee = getattr(user, "employee_profile", None)
+        today = timezone.localdate()
+        now_time = timezone.localtime().time()
+        work_start = getattr(settings, "WORK_START_TIME", time(9, 0))
+        work_end = getattr(settings, "WORK_END_TIME", time(17, 0))
+        is_late = now_time > work_start
+        is_past_5pm = now_time >= work_end
+        clock_in_status = Attendance.Status.LATE if is_late else Attendance.Status.PRESENT
+
+        my_today_attendance = (
+            Attendance.objects.filter(employee=my_employee, date=today).first()
+            if my_employee else None
+        )
+        status_filter = request.GET.get("status", "").strip().upper()
+        attendances_qs = (
+            Attendance.objects.filter(employee=my_employee).order_by("-date")
+            if my_employee else Attendance.objects.none()
+        )
+        all_attendances = list(attendances_qs)
+        present_count = sum(1 for a in all_attendances if a.status == Attendance.Status.PRESENT)
+        late_count = sum(1 for a in all_attendances if a.status == Attendance.Status.LATE)
+        absent_count = sum(1 for a in all_attendances if a.status == Attendance.Status.ABSENT)
+
+        if status_filter in Attendance.Status.values:
+            attendances = [a for a in all_attendances if a.status == status_filter]
+        else:
+            attendances = all_attendances
+
+        return render(
+            request,
+            "attendance/employee_dashboard.html",
+            {
+                "my_employee": my_employee,
+                "today": today,
+                "my_today_attendance": my_today_attendance,
+                "attendances": attendances,
+                "total_records": len(all_attendances),
+                "present_count": present_count,
+                "late_count": late_count,
+                "absent_count": absent_count,
+                "selected_status": status_filter,
+                "is_late": is_late,
+                "is_past_5pm": is_past_5pm,
+                "clock_in_status": clock_in_status,
+            },
+        )
 
     date_str = request.GET.get("date", "")
     try:
@@ -38,22 +83,33 @@ def attendance_dashboard(request):
         Employee.objects.filter(is_active=True)
         .exclude(Q(user__role="ADMIN") | Q(user__is_superuser=True))
         .select_related("department", "user")
+        .prefetch_related("headed_departments")
         .order_by("last_name", "first_name")
     )
 
-    # ── MANAGER : ne voit que les employés de son département ────────────────
+    # ── MANAGER : voit tous les employés du/des département(s) qu'il gère ──
     is_manager = user.role == "MANAGER" and not user.is_admin_role
     manager_department = None
     if is_manager:
         my_emp = getattr(user, "employee_profile", None)
-        manager_department = my_emp.department if my_emp else None
-        if manager_department:
-            employees = employees.filter(department=manager_department)
+        if my_emp:
+            managed_depts = list(my_emp.headed_departments.all())
+            if my_emp.department and my_emp.department not in managed_depts:
+                managed_depts.append(my_emp.department)
+            manager_department = my_emp.headed_departments.first() or my_emp.department
+            dept_ids = [d.id for d in managed_depts]
+            employees = employees.filter(
+                Q(department_id__in=dept_ids)
+                | Q(headed_departments__id__in=dept_ids)
+                | Q(manager=my_emp)
+            ).distinct()
         else:
             employees = employees.none()
 
-    if dept_id and not is_manager:
-        employees = employees.filter(department_id=dept_id)
+    if dept_id and dept_id.isdigit() and not is_manager:
+        employees = employees.filter(
+            Q(department_id=dept_id) | Q(headed_departments__id=dept_id)
+        ).distinct()
     if role_filter:
         employees = employees.filter(user__role=role_filter)
     if q:
@@ -164,8 +220,12 @@ def attendance_dashboard(request):
             status_code = "ABSENT"
             status_display = "Absent"
 
+        headed_names = [d.name for d in emp.headed_departments.all()]
+        department_display = emp.department.name if emp.department else (", ".join(headed_names) if headed_names else "")
+
         rows.append({
             "employee": emp,
+            "department_display": department_display,
             "attendance": att,
             "on_leave": bool(current_leave),
             "leave": current_leave,
@@ -265,13 +325,18 @@ def mark_attendance(request):
         messages.error(request, "Statut de pointage invalide.")
         return redirect(next_url or f"/pointage/?date={target_date}")
 
+    notes = request.POST.get("notes", "").strip()[:255]
+    defaults = {
+        "status": status,
+        "check_in_time": now_time if status in (Attendance.Status.PRESENT, Attendance.Status.LATE) else None,
+    }
+    if notes:
+        defaults["notes"] = notes
+
     attendance, created = Attendance.objects.update_or_create(
         employee=employee,
         date=target_date,
-        defaults={
-            "status": status,
-            "check_in_time": now_time if status in (Attendance.Status.PRESENT, Attendance.Status.LATE) else None,
-        },
+        defaults=defaults,
     )
 
     log_action(

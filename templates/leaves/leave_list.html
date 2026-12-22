@@ -48,6 +48,7 @@
     <h1 class="h3 mb-1">Gestion des Congés</h1>
     <div class="text-muted small">{{ counts.total }} demande{{ counts.total|pluralize }} au total</div>
   </div>
+  {% if not request.user.is_admin_role %}
   <div class="d-flex gap-2">
     <button class="btn btn-sm d-flex align-items-center gap-1.5 shadow-sm text-white"
             data-bs-toggle="modal" data-bs-target="#addLeaveModalLeaves"
@@ -55,6 +56,7 @@
       <i data-lucide="plus-circle" style="width:16px;height:16px;stroke:#fff;"></i>Ajouter congé
     </button>
   </div>
+  {% endif %}
 </div>
 
 <!-- Cartes Statistiques — Style horizontal White Sage (même design que pointage) -->
@@ -293,6 +295,7 @@
 
 {% include "administration/_pagination.html" %}
 
+{% if not request.user.is_admin_role %}
 <!-- Modal Ajouter un Congé (redesigned) -->
 <div class="modal fade" id="addLeaveModalLeaves" tabindex="-1" aria-labelledby="addLeaveModalLeavesLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered" style="max-width: 490px;">
@@ -427,6 +430,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <script>
   // Init Lucide icons for this modal

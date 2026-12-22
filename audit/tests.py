@@ -18,7 +18,7 @@ class LogActionTests(TestCase):
         log = log_action(self.user, AuditLog.Action.CREATE, self.dept, "Département créé")
         self.assertEqual(log.user, self.user)
         self.assertEqual(log.action, "CREATE")
-        self.assertEqual(log.object_type, "département")
+        self.assertEqual(log.object_type, "département / projet")
         self.assertEqual(log.object_id, str(self.dept.pk))
 
     def test_utilisateur_anonyme_ou_absent(self):

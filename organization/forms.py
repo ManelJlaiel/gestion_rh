@@ -1,6 +1,10 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.db.models import Q
+from django.utils import timezone
 
 from accounts.forms import BootstrapMixin
 
@@ -45,6 +49,19 @@ class EmployeeForm(BootstrapMixin, forms.ModelForm):
         required=False,
         label="Rôle",
     )
+    cin = forms.CharField(
+        label="CIN",
+        required=False,
+        max_length=150,
+        help_text="Numéro de carte d'identité nationale (identifiant de connexion).",
+        widget=forms.TextInput(attrs={"placeholder": "Ex: 09876543"}),
+    )
+    password = forms.CharField(
+        label="Mot de passe",
+        required=False,
+        help_text="Mot de passe de connexion au compte employé.",
+        widget=forms.PasswordInput(attrs={"placeholder": "Mot de passe initial", "autocomplete": "new-password"}),
+    )
 
     class Meta:
         model = Employee
@@ -62,9 +79,16 @@ class EmployeeForm(BootstrapMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Poste et manager sont générés automatiquement
+        # Poste, manager et date d'embauche (sysdate par défaut) sont gérés automatiquement
         self.fields["job_title"].required = False
         self.fields["manager"].required = False
+        self.fields["user"].required = False
+        self.fields["hire_date"].required = False
+        if not self.instance.pk:
+            # À l'ajout, la date d'embauche vaut sysdate et le salaire de base est masqué
+            if not self.initial.get("hire_date"):
+                self.fields["hire_date"].initial = timezone.localdate()
+            self.fields.pop("base_salary", None)
 
         # Le manager doit être un autre employé actif.
         managers = Employee.objects.filter(is_active=True)
@@ -78,8 +102,11 @@ class EmployeeForm(BootstrapMixin, forms.ModelForm):
             free_users |= Q(pk=self.instance.user_id)
         self.fields["user"].queryset = User.objects.filter(free_users).order_by("username")
 
-        # Pré-remplir rôle depuis le compte lié ou contract_type existant.
+        # Pré-remplir rôle et CIN depuis le compte lié ou contract_type existant.
         if self.instance.pk:
+            if self.instance.user_id:
+                self.fields["cin"].initial = self.instance.user.username
+                self.fields["password"].widget.attrs["placeholder"] = "Laisser vide pour ne pas modifier"
             if self.instance.contract_type == "STAGE":
                 self.fields["role"].initial = "EMPLOYE_STAGE"
             elif self.instance.user_id and self.instance.user.role == "MANAGER":
@@ -87,10 +114,49 @@ class EmployeeForm(BootstrapMixin, forms.ModelForm):
             else:
                 self.fields["role"].initial = "EMPLOYE"
 
+    def clean_cin(self):
+        return self.cleaned_data.get("cin", "").strip()
+
+    def clean_hire_date(self):
+        hire_date = self.cleaned_data.get("hire_date")
+        if hire_date:
+            return hire_date
+        if self.instance.pk and self.instance.hire_date:
+            return self.instance.hire_date
+        return timezone.localdate()
+
     def clean(self):
         cleaned_data = super().clean()
         role = cleaned_data.get("role") or self.fields["role"].initial or "EMPLOYE"
         dept = cleaned_data.get("department")
+        cin = cleaned_data.get("cin", "").strip()
+        password = cleaned_data.get("password") or ""
+        selected_user = cleaned_data.get("user")
+
+        if cin:
+            for validator in User._meta.get_field("username").validators:
+                try:
+                    validator(cin)
+                except forms.ValidationError as exc:
+                    self.add_error("cin", exc)
+            qs = User.objects.filter(username__iexact=cin)
+            if selected_user:
+                qs = qs.exclude(pk=selected_user.pk)
+            if qs.exists():
+                self.add_error("cin", "Ce numéro CIN est déjà utilisé par un autre compte.")
+
+        if password:
+            try:
+                validate_password(password, user=selected_user)
+            except forms.ValidationError as exc:
+                self.add_error("password", exc)
+
+        # Création d'un nouveau compte depuis CIN + Mot de passe si aucun compte existant n'est lié
+        if not selected_user:
+            if cin and not password:
+                self.add_error("password", "Veuillez saisir un mot de passe pour créer le compte d'accès.")
+            elif password and not cin:
+                self.add_error("cin", "Veuillez renseigner le numéro CIN pour créer le compte d'accès.")
 
         ROLE_LABELS = {
             "MANAGER": "Manager",
@@ -126,7 +192,64 @@ class EmployeeForm(BootstrapMixin, forms.ModelForm):
             cleaned_data["manager"] = None
             self.instance.manager = None
 
+        # À la création, attribuer le salaire de base configuré pour le rôle (ou 0.000 par défaut)
+        if not self.instance.pk and self.instance.base_salary is None:
+            from payroll.models import RoleSalary
+
+            salary_role = "MANAGER" if role == "MANAGER" else "EMPLOYE"
+            role_salary = RoleSalary.objects.filter(role=salary_role).first()
+            self.instance.base_salary = role_salary.base_salary if role_salary else Decimal("0.000")
+
         return cleaned_data
+
+    def save_user_account(self, employee):
+        """Crée ou met à jour le compte utilisateur associé à partir du CIN et du mot de passe."""
+        cin = (self.cleaned_data.get("cin") or "").strip()
+        password = self.cleaned_data.get("password") or ""
+        user = employee.user
+
+        if user is None and cin and password:
+            user = User(
+                username=cin,
+                first_name=employee.first_name or "",
+                last_name=employee.last_name or "",
+                email=employee.email or "",
+                is_active=employee.is_active,
+            )
+            user.set_password(password)
+            user.save()
+            employee.user = user
+            return user, True
+
+        if user is not None:
+            update_fields = []
+            if cin and user.username != cin:
+                user.username = cin
+                update_fields.append("username")
+            if employee.first_name and user.first_name != employee.first_name:
+                user.first_name = employee.first_name
+                update_fields.append("first_name")
+            if employee.last_name and user.last_name != employee.last_name:
+                user.last_name = employee.last_name
+                update_fields.append("last_name")
+            if employee.email and user.email != employee.email:
+                user.email = employee.email
+                update_fields.append("email")
+            if password:
+                user.set_password(password)
+                update_fields.append("password")
+            if update_fields:
+                user.save(update_fields=update_fields)
+            return user, False
+
+        return None, False
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        if commit:
+            self.save_user_account(instance)
+            instance.save()
+        return instance
 
 
 class EmployeeSelfForm(BootstrapMixin, forms.ModelForm):

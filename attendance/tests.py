@@ -137,4 +137,92 @@ class AttendanceFeatureTests(TestCase):
         self.assertEqual(lr.days_count, 3)
         self.assertTrue(Document.objects.filter(employee=rh_emp).exists())
 
+    def test_employee_can_access_pointage_page_and_add_with_notes(self):
+        self.client.force_login(self.emp_user)
+        get_resp = self.client.get(reverse("attendance:dashboard"))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, "Mon Pointage")
+        self.assertContains(get_resp, "Pointer mon arrivée")
+
+        post_resp = self.client.post(
+            reverse("attendance:mark"),
+            {"notes": "Télétravail", "next": reverse("attendance:dashboard")},
+            follow=True,
+        )
+        self.assertEqual(post_resp.status_code, 200)
+        att = Attendance.objects.get(employee=self.employee, date=timezone.localdate())
+        self.assertEqual(att.notes, "Télétravail")
+        self.assertContains(post_resp, "Télétravail")
+        self.assertContains(post_resp, "Pointer mon départ")
+
+    def test_ajouter_conge_hidden_for_admin_visible_for_rh(self):
+        self.client.force_login(self.admin_user)
+        resp_admin = self.client.get(reverse("attendance:dashboard"))
+        self.assertEqual(resp_admin.status_code, 200)
+        self.assertNotContains(resp_admin, 'data-bs-target="#addLeaveModal"')
+
+        self.client.force_login(self.rh_user)
+        resp_rh = self.client.get(reverse("attendance:dashboard"))
+        self.assertEqual(resp_rh.status_code, 200)
+        self.assertContains(resp_rh, 'data-bs-target="#addLeaveModal"')
+        self.assertContains(resp_rh, "Ajouter congé")
+
+    def test_manager_sees_all_employees_in_headed_department(self):
+        mgr_user = User.objects.create_user(
+            username="mgr_test", password="Password123!", role="MANAGER"
+        )
+        # Cas fréquent : le manager est head du département mais son propre champ department est None
+        mgr_emp = Employee.objects.create(
+            user=mgr_user,
+            matricule="MGR-TEST",
+            first_name="Karim",
+            last_name="Chef",
+            department=None,
+            hire_date=date(2023, 1, 1),
+            base_salary=3200.00,
+            is_active=True,
+        )
+        self.dept.head = mgr_emp
+        self.dept.save(update_fields=["head"])
+
+        absent_emp_user = User.objects.create_user(
+            username="emp_absent", password="Password123!", role="EMPLOYE"
+        )
+        absent_emp = Employee.objects.create(
+            user=absent_emp_user,
+            matricule="EMP-ABS",
+            first_name="Sonia",
+            last_name="Absente",
+            department=self.dept,
+            hire_date=date(2024, 2, 1),
+            base_salary=1800.00,
+            is_active=True,
+        )
+
+        today = timezone.localdate()
+        Attendance.objects.create(
+            employee=self.employee,
+            date=today,
+            status=Attendance.Status.PRESENT,
+            check_in_time=time(8, 50),
+            check_out_time=time(17, 5),
+        )
+
+        self.client.force_login(mgr_user)
+        resp = self.client.get(reverse("attendance:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, self.dept.name)
+        self.assertContains(resp, self.employee.full_name)
+        self.assertContains(resp, "08:50")
+        self.assertContains(resp, "17:05")
+        self.assertContains(resp, absent_emp.full_name)
+
+        # RH qui filtre par département voit aussi le responsable et les employés
+        self.client.force_login(self.rh_user)
+        resp_filter = self.client.get(reverse("attendance:dashboard"), {"department": self.dept.id})
+        self.assertEqual(resp_filter.status_code, 200)
+        self.assertContains(resp_filter, mgr_emp.full_name)
+        self.assertContains(resp_filter, self.employee.full_name)
+        self.assertContains(resp_filter, absent_emp.full_name)
+
 

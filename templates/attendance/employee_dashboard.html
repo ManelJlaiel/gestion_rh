@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% block title %}Mon Pointage{% endblock %}
+{% block content %}
+
+<style>
+  .emp-att-stat {
+    background-color: #F4F7F5;
+    border: 1px solid #DCE5DF !important;
+    border-radius: 8px !important;
+    padding: 16px 18px !important;
+  }
+  .emp-att-table {
+    --bs-table-bg: transparent;
+  }
+  .emp-att-table thead,
+  .emp-att-table thead tr,
+  .emp-att-table thead th {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .emp-att-table tbody tr {
+    background-color: rgba(20, 92, 67, 0.035);
+    transition: background-color 0.15s ease;
+  }
+  .emp-att-table tbody tr:hover {
+    background-color: rgba(20, 92, 67, 0.075) !important;
+  }
+  .emp-att-table tbody tr td {
+    border-bottom: 1px solid rgba(20, 92, 67, 0.08);
+  }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 mb-1">Mon Pointage</h1>
+    <div class="text-muted small">{{ today|date:"l d F Y" }}</div>
+  </div>
+</div>
+
+{% if not my_employee %}
+<div class="d-flex align-items-center gap-3 p-4 mb-4 shadow-sm"
+     style="background-color: #EFF8F4; border: 1px solid #B6D9C8; border-radius: 10px;">
+  <i data-lucide="info" style="width: 20px; height: 20px; stroke: #145C43; flex-shrink: 0;"></i>
+  <span style="color: #145C43; font-size: 0.9rem;">Aucune fiche employé n'est encore liée à votre compte. Contactez le service RH pour activer votre pointage.</span>
+</div>
+{% else %}
+
+<!-- 4 Cartes Statistiques -->
+<div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100 emp-att-stat">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #145C43, #0d3d2c); box-shadow: 0 2px 6px rgba(20,92,67,0.28);">
+          <i data-lucide="fingerprint" style="width: 20px; height: 20px; stroke: #fff; stroke-width: 2.2;"></i>
+        </div>
+        <div>
+          <div class="fs-5 fw-bold text-dark lh-1">
+            {% if my_today_attendance %}{{ my_today_attendance.get_status_display }}{% else %}Non pointé{% endif %}
+          </div>
+          <div class="fw-semibold mt-1" style="color: #244234; font-size: 0.82rem;">Aujourd'hui</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100 emp-att-stat">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 2px 6px rgba(16,185,129,0.3);">
+          <i data-lucide="check" style="width: 20px; height: 20px; stroke: #fff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ present_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Présents</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100 emp-att-stat">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 2px 6px rgba(245,158,11,0.3);">
+          <i data-lucide="clock" style="width: 20px; height: 20px; stroke: #fff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ late_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">En retard</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card border-0 shadow-sm h-100 emp-att-stat">
+      <div class="d-flex align-items-center" style="gap: 14px;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width: 40px; height: 40px; background: linear-gradient(135deg, #ef4444, #dc2626); box-shadow: 0 2px 6px rgba(239,68,68,0.3);">
+          <i data-lucide="x" style="width: 20px; height: 20px; stroke: #fff; stroke-width: 2.5;"></i>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <span class="fs-4 fw-bold text-dark lh-1">{{ absent_count }}</span>
+          <span class="fw-semibold text-nowrap" style="color: #244234; font-size: 0.88rem;">Absents</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Carte Pointage du jour -->
+<div class="card shadow-sm mb-4" style="background-color: rgba(20, 92, 67, 0.075); border: 1px solid rgba(20, 92, 67, 0.16); border-radius: 10px;">
+  <div class="card-body py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+           style="width: 44px; height: 44px; background: linear-gradient(135deg, #145C43, #0d3d2c); box-shadow: 0 2px 6px rgba(20,92,67,0.25);">
+        <i data-lucide="user-check" style="width: 20px; height: 20px; stroke: #fff; stroke-width: 2.2;"></i>
+      </div>
+      <div>
+        <div class="fw-bold" style="color: #145C43; font-size: 1rem;">Pointage du jour — {{ my_employee.full_name }}</div>
+        <div class="small mt-0.5">
+          {% if my_today_attendance %}
+            {% if my_today_attendance.status == "PRESENT" %}
+              <span class="badge" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 600;">
+                Présent{% if my_today_attendance.check_in_time %} · {{ my_today_attendance.check_in_time|time:"H:i" }}{% endif %}
+              </span>
+            {% elif my_today_attendance.status == "LATE" %}
+              <span class="badge" style="background-color: #FFF8E1; color: #B78103; border: 1px solid #FFE082; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 600;">
+                En retard{% if my_today_attendance.check_in_time %} · {{ my_today_attendance.check_in_time|time:"H:i" }}{% endif %}
+              </span>
+            {% else %}
+              <span class="badge" style="background-color: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 600;">
+                Absent
+              </span>
+            {% endif %}
+            {% if my_today_attendance.check_out_time %}
+              <span class="badge ms-1" style="background-color: #F3F4F6; color: #374151; border: 1px solid #E5E7EB; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 500;">
+                Sortie · {{ my_today_attendance.check_out_time|time:"H:i" }}
+              </span>
+            {% endif %}
+          {% else %}
+            <span class="text-secondary" style="color: #4A6357 !important;">Vous n'avez pas encore pointé aujourd'hui.</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+      {% if not my_today_attendance %}
+      <form method="post" action="{% url 'attendance:mark' %}" class="d-flex align-items-center gap-2 flex-wrap m-0">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ today|date:'Y-m-d' }}">
+        <input type="hidden" name="status" value="{{ clock_in_status }}">
+        <input type="hidden" name="next" value="{% url 'attendance:dashboard' %}">
+        <input type="text" name="notes" class="form-control form-control-sm"
+               placeholder="Note (optionnel : télétravail, mission…)"
+               style="width: 240px; border-radius: 8px; border-color: #D1DDD6; font-size: 0.82rem;">
+        <button type="submit" class="btn btn-sm shadow-sm d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold text-white"
+                style="background-color: #145C43; border: none; border-radius: 8px;">
+          <i data-lucide="log-in" style="width: 15px; height: 15px; stroke: #fff;"></i>
+          <span>Pointer mon arrivée</span>
+        </button>
+      </form>
+      {% elif not my_today_attendance.check_out_time %}
+      <form method="post" action="{% url 'attendance:mark' %}" class="m-0">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ today|date:'Y-m-d' }}">
+        <input type="hidden" name="action" value="check_out">
+        <input type="hidden" name="next" value="{% url 'attendance:dashboard' %}">
+        <button type="submit" class="btn btn-sm shadow-sm d-flex align-items-center gap-1.5 px-3 py-1.5 fw-semibold"
+                style="background-color: #fff; color: #145C43; border: 1px solid rgba(20, 92, 67, 0.25); border-radius: 8px;">
+          <i data-lucide="log-out" style="width: 15px; height: 15px; stroke: #145C43;"></i>
+          <span>Pointer mon départ</span>
+        </button>
+      </form>
+      {% else %}
+      <span class="badge bg-white text-secondary border px-3 py-2 fw-semibold" style="border-radius: 8px; border-color: rgba(20,92,67,0.15) !important;">
+        Journée terminée
+      </span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Historique de mes pointages -->
+<div class="card shadow-sm border" style="border-color: #E2E8E4 !important; border-radius: 8px; overflow: hidden;">
+  <div class="card-header py-3 px-3" style="background-color: rgba(20, 92, 67, 0.08); border-bottom: 1px solid #E2E8E4;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="mb-0 fw-bold d-flex align-items-center gap-2" style="color: #145C43; font-size: 1.05rem;">
+          <i data-lucide="history" style="width: 18px; height: 18px; stroke: #145C43;"></i>
+          <span>Mes pointages</span>
+        </h5>
+        <span class="badge bg-white text-secondary border px-2 py-1 fw-semibold small shadow-sm" style="border-radius: 6px; border-color: #DDE5E0 !important;">
+          {{ total_records }} jour{{ total_records|pluralize }}
+        </span>
+      </div>
+
+      <form method="get" class="d-flex align-items-center gap-2 mb-0">
+        <select name="status" class="form-select form-select-sm" style="width: 165px; border-radius: 8px; border-color: #D1DDD6;" onchange="this.form.submit()">
+          <option value="">Tous les statuts</option>
+          <option value="PRESENT" {% if selected_status == 'PRESENT' %}selected{% endif %}>Présent</option>
+          <option value="LATE" {% if selected_status == 'LATE' %}selected{% endif %}>En retard</option>
+          <option value="ABSENT" {% if selected_status == 'ABSENT' %}selected{% endif %}>Absent</option>
+        </select>
+        {% if selected_status %}
+        <a href="{% url 'attendance:dashboard' %}" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px;">Effacer</a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 emp-att-table" style="font-size: 0.88rem;">
+      <thead>
+        <tr style="color: #145C43; font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+          <th class="ps-3 py-3 border-0">Date</th>
+          <th class="py-3 text-center border-0">Arrivée</th>
+          <th class="py-3 text-center border-0">Départ</th>
+          <th class="py-3 text-center border-0">Statut</th>
+          <th class="pe-3 py-3 border-0">Remarques</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for att in attendances %}
+        <tr>
+          <td class="ps-3 py-3 fw-semibold text-dark">{{ att.date|date:"l d/m/Y" }}</td>
+          <td class="py-3 text-center">
+            {% if att.check_in_time %}
+              <span class="badge bg-white border" style="color: #145C43; border-color: #DCE5DF !important; border-radius: 6px; font-size: 0.78rem;">
+                {{ att.check_in_time|time:"H:i" }}
+              </span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="py-3 text-center">
+            {% if att.check_out_time %}
+              <span class="badge bg-white border" style="color: #4A6357; border-color: #DCE5DF !important; border-radius: 6px; font-size: 0.78rem;">
+                {{ att.check_out_time|time:"H:i" }}
+              </span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="py-3 text-center">
+            {% if att.status == "PRESENT" %}
+              <span class="badge" style="background-color: #E8F5E9; color: #1B5E20; border: 1px solid #C8E6C9; border-radius: 6px; padding: 4px 9px; font-size: 0.75rem; font-weight: 600;">Présent</span>
+            {% elif att.status == "LATE" %}
+              <span class="badge" style="background-color: #FFF8E1; color: #B78103; border: 1px solid #FFE082; border-radius: 6px; padding: 4px 9px; font-size: 0.75rem; font-weight: 600;">En retard</span>
+            {% else %}
+              <span class="badge" style="background-color: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; border-radius: 6px; padding: 4px 9px; font-size: 0.75rem; font-weight: 600;">Absent</span>
+            {% endif %}
+          </td>
+          <td class="pe-3 py-3 text-muted small">{{ att.notes|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" class="text-center py-5 text-muted">
+            Aucun pointage enregistré pour le moment.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (typeof lucide !== "undefined") lucide.createIcons();
+});
+</script>
+{% endblock %}

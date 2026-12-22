@@ -10,7 +10,12 @@ from app.schemas import CandidateProfile, JobRequirements, MatchInsights
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+
+def _get_groq_client() -> Groq:
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise ValueError("GROQ_API_KEY is missing from recruitment/ML/.env")
+    return Groq(api_key=api_key)
 
 
 def analyze_job_match(
@@ -60,6 +65,7 @@ Rules:
         }
     ]
 
+    client = _get_groq_client()
     try:
         response = client.chat.completions.create(
             model="openai/gpt-oss-20b",
